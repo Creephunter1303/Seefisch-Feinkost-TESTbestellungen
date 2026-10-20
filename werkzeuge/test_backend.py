@@ -95,7 +95,7 @@ def bearbeiten(a):
                      erfasstVon=a["mitarbeiter"], erfasstUeber=tablet)
             BESTELLUNGEN[b["id"]] = b
             PROTOKOLL.append(("Erstellt", b["id"], tablet))
-            return {"ok": True, "bestellung": b, "warnung": "Test: So sähe eine Kalender-Warnung aus."}
+            return {"ok": True, "bestellung": b}
         if aktion == "pin":
             return {"ok": True, "richtig": a.get("pin") == PIN}
         b = BESTELLUNGEN.get(a.get("id"))
@@ -141,7 +141,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         laenge = int(self.headers.get("Content-Length", 0))
         anfrage = json.loads(self.rfile.read(laenge) or b"{}")
-        self._antworten(bearbeiten(anfrage))
+        antwort = bearbeiten(anfrage)
+        # Wie Code.gs: Messwerte der Schritte (hier nur zum Anschauen ausgedacht).
+        antwort["zeit"] = {"server": 900, "schritte": {"start": 150, "tablet": 20, "konfig": 30, "suchen": 200, "schreiben": 350, "protokoll": 150}}
+        self._antworten(antwort)
 
 
 if __name__ == "__main__":

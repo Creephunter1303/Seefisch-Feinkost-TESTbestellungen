@@ -16,6 +16,12 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   lässt sich der Link auch einfügen (Willkommen + Einstellungen, `ansichten/link-einfuegen.js`) –
   nötig für die iPhone-Home-Bildschirm-App (eigener Speicher).
 - Test ohne Google: `python3 werkzeuge/test_backend.py` (bildet die Schnittstelle nach, Port 8766).
+  Logik von `Code.gs` selbst: `werkzeuge/backend_test/` (nachgebaute Google-Dienste, läuft mit macOS-`jsc`,
+  Aufruf oben in `test.js`) – nach jeder Backend-Änderung laufen lassen und erweitern.
+- Backend-Tempo: Tablets/Konfiguration/Einstellungen im CacheService (10 min, `onEdit` leert bei
+  Hand-Änderung); Antwort ohne erneutes Lesen der Zeile; Suche per TextFinder. Jede Antwort enthält
+  `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit".
+  Archiv (Blatt „Archiv", Einstellung „Archivieren nach Tagen", Standard „Nein", mind. 14) nachts.
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
 - Veröffentlichung: GitHub Pages per Actions (`.github/workflows/pages.yml`, Ordner `app/`).
   **Repo ist öffentlich** → keine echten Mitarbeiternamen, keine Tabellen-ID, keine Schlüssel ins Repo.
@@ -81,7 +87,9 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Gesperrt: Start-Fehlerseite und Einstellungen bieten das Feld „Einrichtungs-Link einfügen".
 - Alle Tablets haben dieselbe App. Standard-Ansicht beim ersten Start, Ändern nur mit Admin-PIN;
   vorübergehende Ansicht springt am nächsten Tag zurück.
-- Kalender-Spiegelung bleibt, per Schalter in der Tabelle abschaltbar.
+- Kalender-Spiegelung bleibt, per Schalter in der Tabelle abschaltbar. Speichern merkt den Termin nur vor
+  (Spalte U „Kalender-Abgleich" = „wartet"); Zeitauslöser `kalenderNachziehen` (jede Minute, von
+  „Einrichten / prüfen" angelegt) trägt ein; Fehler „Fehler (n/5): …", Menü „Kalender jetzt abgleichen".
 - Keine Geheimnisse im Repo: Server-Adresse + Zugangsschlüssel kommen per Einrichtungs-Link (#-Teil).
 
 ## Beim Ändern beachten

@@ -17,20 +17,21 @@ const BLATT = {
   protokoll: 'Protokoll',
   einstellungen: 'Einstellungen',
   tablets: 'Tablets',
+  archiv: 'Archiv',
 };
 
-// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–T neu.
+// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–U neu.
 const SP = {
   ZEIT: 1, MITARBEITER: 2, MARKT: 3, DATUM: 4, KUNDE: 5, BESTELLUNG: 6, KONTAKT: 7, KOMMENTAR: 8,
   EVENT: 9, GERAET: 10, BROWSER: 11, ID: 12, STATUS: 13, GEAENDERT_AM: 14, GEAENDERT_VON: 15,
-  STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20,
+  STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20, KALENDER: 21,
 };
 
 const KOPF_BESTELLUNGEN = [
   'Zeitstempel', 'Mitarbeiter', 'Markt', 'Datum', 'Kunde', 'Bestellung', 'Kontakt', 'Kommentar',
   'Kalender-Event-ID', 'Geräte-ID', 'Browser (User-Agent)', 'Bestell-ID', 'Status',
   'Zuletzt geändert am', 'Zuletzt geändert von', 'Storniert am', 'Storniert von',
-  'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)',
+  'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)', 'Kalender-Abgleich',
 ];
 
 const KOPF_PROTOKOLL = ['Zeitstempel', 'Bestell-ID', 'Aktion', 'Mitarbeiter', 'Details', 'Geräte-ID', 'Browser (User-Agent)', 'Tablet'];
@@ -42,6 +43,7 @@ const EINSTELLUNGEN_STANDARD = [
   ['Admin-PIN', '', '4 Ziffern, selbst eintragen. Nötig, um die Standard-Ansicht eines Tablets zu ändern.'],
   ['App-Adresse', 'https://creephunter1303.github.io/Seefisch-Feinkost-bestellungen/', 'Adresse der Tablet-App (nicht ändern).'],
   ['Web-App-Adresse', '', 'Nach dem Bereitstellen des Skripts hier die Adresse einfügen, die auf /exec endet.'],
+  ['Archivieren nach Tagen', 'Nein', 'Zahl, z. B. 60 = Bestellungen, deren Abholtag länger als 60 Tage zurückliegt, nachts ins Blatt „Archiv" verschieben (hält die App schnell). Nein = nie.'],
 ];
 
 const STATUS_TEXT = { offen: 'Offen', abgeholt: 'Abgeholt', storniert: 'Storniert' };
@@ -49,13 +51,30 @@ const WOCHENTAGE = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
 const MAX_VORLAUF_TAGE = 70;              // die App bietet 62 Tage an, etwas Puffer
 const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 };
 
+// Spalte „Kalender-Abgleich": Termine trägt ein Zeitauslöser jede Minute nach (spart Wartezeit beim Speichern).
+const KALENDER_WARTET = 'wartet';
+const KALENDER_MAX_VERSUCHE = 5;
+// Tablets, Konfiguration und Einstellungen kurz zwischenspeichern; Änderungen von Hand leeren den Speicher sofort (onEdit).
+const CACHE_GRUNDDATEN = 'grunddaten';
+const CACHE_SEKUNDEN = 600;
+
 // ================== Menü in der Tabelle ==================
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Bestell-App')
     .addItem('Einrichten / prüfen', 'einrichten')
     .addItem('Neuen Schlüssel für markiertes Tablet', 'neuerSchluessel')
+    .addItem('Kalender jetzt abgleichen', 'kalenderJetztAbgleichen')
+    .addItem('Alte Bestellungen jetzt archivieren', 'archivJetzt')
     .addToUi();
+}
+
+/** Einfacher Auslöser: Wer Tablets, Konfiguration oder Einstellungen von Hand ändert, leert den Zwischenspeicher. */
+function onEdit(e) {
+  try {
+    const name = e && e.range ? e.range.getSheet().getName() : '';
+    if ([BLATT.tablets, BLATT.konfig, BLATT.einstellungen].indexOf(name) !== -1) zwischenspeicherLeeren_();
+  } catch (err) { /* unwichtig – der Zwischenspeicher läuft ohnehin nach 10 Minuten ab */ }
 }
 
 // ================== Web-Schnittstelle ==================
@@ -65,12 +84,16 @@ function doGet() {
 }
 
 function doPost(e) {
+  uhrStarten_();
+  let antwort;
   try {
     const anfrage = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    return json_(anfrageBearbeiten_(anfrage));
+    antwort = anfrageBearbeiten_(anfrage);
   } catch (err) {
-    return json_({ ok: false, fehler: 'Fehler auf dem Server: ' + err.message });
+    antwort = { ok: false, fehler: 'Fehler auf dem Server: ' + err.message };
   }
+  antwort.zeit = messung_(); // für die Anzeige „Geschwindigkeit" in den App-Einstellungen
+  return json_(antwort);
 }
 
 function json_(obj) {
@@ -79,7 +102,9 @@ function json_(obj) {
 
 function anfrageBearbeiten_(a) {
   const ss = tabelle_();
+  messen_('start');
   const tablet = tabletPruefen_(ss, a.schluessel);
+  messen_('tablet');
   if (!tablet) {
     return {
       ok: false,
@@ -114,8 +139,10 @@ function abgelehnt_(text) {
 
 function laden_(ss, tablet, a) {
   const konfig = konfigLaden_(ss);
+  messen_('konfig');
   const heute = heuteText_();
   const bestellungen = bestellungenLesen_(ss).filter((b) => b.datum >= heute);
+  messen_('lesen');
   const stand = pruefsumme_(JSON.stringify([konfig, bestellungen]));
   const antwort = { ok: true, stand: stand, tablet: { name: tablet.name } };
   // Nichts geändert → nur kurze Antwort (spart Mobilfunk-Daten).
@@ -134,16 +161,18 @@ function neu_(ss, tablet, a) {
   const konfig = konfigLaden_(ss);
   const p = felderPruefen_(a, konfig);
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  messen_('konfig');
 
-  let zeile;
+  let neu;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const vorhanden = zeileFinden_(blatt, id);
+    messen_('suchen');
     // Schon angekommen (App hat nach Zeitüberschreitung erneut gesendet) → nichts doppelt anlegen.
     if (vorhanden) return { ok: true, bestellung: zeileZuBestellung_(vorhanden.werte) };
     const jetzt = new Date();
-    const neu = new Array(KOPF_BESTELLUNGEN.length).fill('');
+    neu = new Array(KOPF_BESTELLUNGEN.length).fill('');
     neu[SP.ZEIT - 1] = jetzt;
     neu[SP.MITARBEITER - 1] = p.mitarbeiter;
     neu[SP.MARKT - 1] = p.markt;
@@ -156,15 +185,17 @@ function neu_(ss, tablet, a) {
     neu[SP.ID - 1] = id;
     neu[SP.STATUS - 1] = STATUS_TEXT.offen;
     neu[SP.ERFASST_UEBER - 1] = tablet.name;
+    neu[SP.KALENDER - 1] = kalenderMarke_(ss);
     blatt.appendRow(neu);
-    zeile = blatt.getLastRow();
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
+  messen_('schreiben');
 
   protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum), a.geraet, tablet.name);
-  const warnung = kalenderAbgleichen_(ss, blatt, zeile);
-  return { ok: true, bestellung: zeileLesen_(blatt, zeile), warnung: warnung };
+  messen_('protokoll');
+  return { ok: true, bestellung: zeileZuBestellung_(neu) };
 }
 
 function aendern_(ss, tablet, a) {
@@ -172,27 +203,32 @@ function aendern_(ss, tablet, a) {
   const konfig = konfigLaden_(ss);
   const p = felderPruefen_(a, konfig);
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  messen_('konfig');
 
-  let zeile, vorher;
+  let werte, vorher;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const t = zeileFinden_(blatt, id);
+    messen_('suchen');
     if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
     if (statusAusText_(t.werte[SP.STATUS - 1]) === 'storniert') {
       throw abgelehnt_('Diese Bestellung ist storniert und kann nicht mehr geändert werden.');
     }
-    zeile = t.zeile;
-    vorher = kurz_(t.werte[SP.KUNDE - 1], t.werte[SP.MARKT - 1], datumAusZelle_(t.werte[SP.DATUM - 1]));
-    blatt.getRange(zeile, SP.MARKT, 1, 6).setValues([[p.markt, p.datum, p.kunde, p.bestellung, p.kontakt, p.kommentar]]);
-    blatt.getRange(zeile, SP.GEAENDERT_AM, 1, 2).setValues([[new Date(), p.mitarbeiter]]);
+    werte = t.werte;
+    vorher = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
+    zellenSetzen_(blatt, t.zeile, werte, SP.MARKT, [p.markt, p.datum, p.kunde, p.bestellung, p.kontakt, p.kommentar]);
+    zellenSetzen_(blatt, t.zeile, werte, SP.GEAENDERT_AM, [new Date(), p.mitarbeiter]);
+    kalenderVormerken_(ss, blatt, t.zeile, werte);
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
+  messen_('schreiben');
 
   protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum), a.geraet, tablet.name);
-  const warnung = kalenderAbgleichen_(ss, blatt, zeile);
-  return { ok: true, bestellung: zeileLesen_(blatt, zeile), warnung: warnung };
+  messen_('protokoll');
+  return { ok: true, bestellung: zeileZuBestellung_(werte) };
 }
 
 function stornieren_(ss, tablet, a) {
@@ -200,26 +236,31 @@ function stornieren_(ss, tablet, a) {
   const mitarbeiter = String(a.mitarbeiter || '').trim();
   if (konfigLaden_(ss).mitarbeiter.indexOf(mitarbeiter) === -1) throw abgelehnt_('Bitte antippen, wer storniert.');
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  messen_('konfig');
 
-  let zeile, details;
+  let werte, details;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const t = zeileFinden_(blatt, id);
+    messen_('suchen');
     if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
-    zeile = t.zeile;
-    if (statusAusText_(t.werte[SP.STATUS - 1]) === 'storniert') return { ok: true, bestellung: zeileZuBestellung_(t.werte) };
-    details = kurz_(t.werte[SP.KUNDE - 1], t.werte[SP.MARKT - 1], datumAusZelle_(t.werte[SP.DATUM - 1]));
+    werte = t.werte;
+    if (statusAusText_(werte[SP.STATUS - 1]) === 'storniert') return { ok: true, bestellung: zeileZuBestellung_(werte) };
+    details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
     const jetzt = new Date();
-    blatt.getRange(zeile, SP.STATUS).setValue(STATUS_TEXT.storniert);
-    blatt.getRange(zeile, SP.GEAENDERT_AM, 1, 4).setValues([[jetzt, mitarbeiter, jetzt, mitarbeiter]]);
+    zellenSetzen_(blatt, t.zeile, werte, SP.STATUS, [STATUS_TEXT.storniert]);
+    zellenSetzen_(blatt, t.zeile, werte, SP.GEAENDERT_AM, [jetzt, mitarbeiter, jetzt, mitarbeiter]);
+    kalenderVormerken_(ss, blatt, t.zeile, werte);
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
+  messen_('schreiben');
 
   protokoll_(ss, id, 'Storniert', mitarbeiter, details, a.geraet, tablet.name);
-  const warnung = kalenderAbgleichen_(ss, blatt, zeile);
-  return { ok: true, bestellung: zeileLesen_(blatt, zeile), warnung: warnung };
+  messen_('protokoll');
+  return { ok: true, bestellung: zeileZuBestellung_(werte) };
 }
 
 /** Abgeholt / wieder offen / Storno aufheben – kommt ohne Mitarbeiter, das Tablet steht im Protokoll. */
@@ -229,42 +270,47 @@ function statusSetzen_(ss, tablet, a) {
   if (neu !== 'abgeholt' && neu !== 'offen') throw abgelehnt_('Unbekannter Status: ' + neu);
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
 
-  let zeile, aktion, details;
+  let werte, aktion, details;
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const t = zeileFinden_(blatt, id);
+    messen_('suchen');
     if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
-    zeile = t.zeile;
-    const bisher = statusAusText_(t.werte[SP.STATUS - 1]);
+    werte = t.werte;
+    const bisher = statusAusText_(werte[SP.STATUS - 1]);
     if (bisher === 'storniert' && neu === 'abgeholt') {
-      throw abgelehnt_('Die Bestellung von ' + t.werte[SP.KUNDE - 1] + ' wurde inzwischen storniert.');
+      throw abgelehnt_('Die Bestellung von ' + werte[SP.KUNDE - 1] + ' wurde inzwischen storniert.');
     }
-    if (bisher === neu) return { ok: true, bestellung: zeileZuBestellung_(t.werte) }; // schon so
-    details = kurz_(t.werte[SP.KUNDE - 1], t.werte[SP.MARKT - 1], datumAusZelle_(t.werte[SP.DATUM - 1]));
+    if (bisher === neu) return { ok: true, bestellung: zeileZuBestellung_(werte) }; // schon so
+    details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
 
     if (neu === 'abgeholt') {
-      blatt.getRange(zeile, SP.ABGEHOLT_AM, 1, 2).setValues([[zeitpunktAusApp_(a.zeit), tablet.name]]);
+      zellenSetzen_(blatt, t.zeile, werte, SP.ABGEHOLT_AM, [zeitpunktAusApp_(a.zeit), tablet.name]);
       aktion = 'Abgeholt';
     } else if (bisher === 'storniert') {
-      blatt.getRange(zeile, SP.STORNO_AM, 1, 2).setValues([['', '']]);
+      zellenSetzen_(blatt, t.zeile, werte, SP.STORNO_AM, ['', '']);
       aktion = 'Storno aufgehoben';
     } else {
-      blatt.getRange(zeile, SP.ABGEHOLT_AM, 1, 2).setValues([['', '']]);
+      zellenSetzen_(blatt, t.zeile, werte, SP.ABGEHOLT_AM, ['', '']);
       aktion = 'Abholung rückgängig';
     }
-    blatt.getRange(zeile, SP.STATUS).setValue(STATUS_TEXT[neu]);
+    zellenSetzen_(blatt, t.zeile, werte, SP.STATUS, [STATUS_TEXT[neu]]);
+    kalenderVormerken_(ss, blatt, t.zeile, werte);
+    SpreadsheetApp.flush();
   } finally {
     lock.releaseLock();
   }
+  messen_('schreiben');
 
   protokoll_(ss, id, aktion, '', details, a.geraet, tablet.name);
-  const warnung = kalenderAbgleichen_(ss, blatt, zeile);
-  return { ok: true, bestellung: zeileLesen_(blatt, zeile), warnung: warnung };
+  messen_('protokoll');
+  return { ok: true, bestellung: zeileZuBestellung_(werte) };
 }
 
 function pinPruefen_(ss, a) {
   const pin = String(einstellungen_(ss)['Admin-PIN'] || '').trim();
+  messen_('konfig');
   if (!pin) {
     return { ok: true, richtig: false, hinweis: 'In der Tabelle ist noch keine Admin-PIN hinterlegt (Blatt „Einstellungen").' };
   }
@@ -311,8 +357,17 @@ function felderPruefen_(f, konfig) {
 
 // ================== Lesen ==================
 
+/** Märkte und Mitarbeiter (aus dem Zwischenspeicher, sonst aus dem Blatt „Konfiguration"). */
 function konfigLaden_(ss) {
-  const werte = blattPflicht_(ss, BLATT.konfig).getDataRange().getValues();
+  const k = grunddaten_(ss).konfig;
+  if (k.fehler) throw abgelehnt_(k.fehler);
+  return k;
+}
+
+function konfigLesen_(ss) {
+  const blatt = ss.getSheetByName(BLATT.konfig);
+  if (!blatt) return { fehler: 'Blatt „' + BLATT.konfig + '" fehlt in der Tabelle.' };
+  const werte = blatt.getDataRange().getValues();
   const mitarbeiter = [];
   const maerkte = [];
   const fahrzeuge = [];
@@ -333,9 +388,28 @@ function konfigLaden_(ss) {
     }
   }
   if (!mitarbeiter.length || !maerkte.length) {
-    throw abgelehnt_('Konfiguration unvollständig: Bitte im Blatt „Konfiguration" Mitarbeiter und Märkte eintragen.');
+    return { fehler: 'Konfiguration unvollständig: Bitte im Blatt „Konfiguration" Mitarbeiter und Märkte eintragen.' };
   }
   return { mitarbeiter: mitarbeiter, maerkte: maerkte, fahrzeuge: fahrzeuge };
+}
+
+/**
+ * Tablets, Konfiguration und Einstellungen in einem Rutsch – aus dem Zwischenspeicher (spart pro Anfrage
+ * drei Blätter lesen). Hand-Änderungen an diesen Blättern leeren ihn sofort (onEdit), sonst nach 10 Minuten.
+ */
+function grunddaten_(ss) {
+  const cache = CacheService.getScriptCache();
+  const roh = cache.get(CACHE_GRUNDDATEN);
+  if (roh) {
+    try { return JSON.parse(roh); } catch (err) { /* neu lesen */ }
+  }
+  const g = { konfig: konfigLesen_(ss), einstellungen: einstellungenLesen_(ss), tablets: tabletsLesen_(ss) };
+  try { cache.put(CACHE_GRUNDDATEN, JSON.stringify(g), CACHE_SEKUNDEN); } catch (err) { /* zu groß o. Ä. – dann eben ohne */ }
+  return g;
+}
+
+function zwischenspeicherLeeren_() {
+  CacheService.getScriptCache().remove(CACHE_GRUNDDATEN);
 }
 
 function bestellungenLesen_(ss) {
@@ -371,22 +445,21 @@ function zeileZuBestellung_(z) {
   };
 }
 
-function zeileLesen_(blatt, zeile) {
-  return zeileZuBestellung_(blatt.getRange(zeile, 1, 1, KOPF_BESTELLUNGEN.length).getValues()[0]);
-}
-
 /** Sucht die Zeile mit der Bestell-ID (Zeilennummern taugen nicht – die Tabelle kann sortiert werden). */
 function zeileFinden_(blatt, id) {
   const letzte = blatt.getLastRow();
   if (!id || letzte < 2) return null;
-  const ids = blatt.getRange(2, SP.ID, letzte - 1, 1).getValues();
-  for (let i = 0; i < ids.length; i++) {
-    if (text_(ids[i][0]) === id) {
-      const zeile = i + 2;
-      return { zeile: zeile, werte: blatt.getRange(zeile, 1, 1, KOPF_BESTELLUNGEN.length).getValues()[0] };
-    }
-  }
-  return null;
+  // Google sucht selbst – schneller, als die ganze Spalte ins Skript zu holen.
+  const treffer = blatt.getRange(2, SP.ID, letzte - 1, 1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
+  if (!treffer) return null;
+  const zeile = treffer.getRow();
+  return { zeile: zeile, werte: blatt.getRange(zeile, 1, 1, KOPF_BESTELLUNGEN.length).getValues()[0] };
+}
+
+/** Schreibt nebeneinanderliegende Zellen ab Spalte `spalte` und hält die gelesene Zeile `werte` auf demselben Stand. */
+function zellenSetzen_(blatt, zeile, werte, spalte, neu) {
+  blatt.getRange(zeile, spalte, 1, neu.length).setValues([neu]);
+  neu.forEach((w, i) => { werte[spalte - 1 + i] = w; });
 }
 
 function statusAusText_(wert) {
@@ -397,6 +470,10 @@ function statusAusText_(wert) {
 }
 
 function einstellungen_(ss) {
+  return grunddaten_(ss).einstellungen;
+}
+
+function einstellungenLesen_(ss) {
   const blatt = ss.getSheetByName(BLATT.einstellungen);
   const e = {};
   if (!blatt) return e;
@@ -409,22 +486,39 @@ function einstellungen_(ss) {
 function tabletPruefen_(ss, schluessel) {
   const s = text_(schluessel);
   if (s.length < 16) return null;
-  const blatt = ss.getSheetByName(BLATT.tablets);
-  if (!blatt) return null;
-  const werte = blatt.getDataRange().getValues();
-  for (let i = 1; i < werte.length; i++) {
-    if (text_(werte[i][1]) !== s) continue;
-    if (text_(werte[i][2]).toLowerCase() === 'nein') return null; // gesperrt
-    zuletztGesehen_(blatt, i + 1, werte[i][4]);
-    return { name: text_(werte[i][0]) || 'Tablet ' + i, zeile: i + 1 };
-  }
-  return null;
+  const t = grunddaten_(ss).tablets.filter((x) => x.schluessel === s)[0];
+  if (!t || !t.aktiv) return null; // unbekannt oder gesperrt
+  zuletztGesehen_(ss, t.zeile);
+  return { name: t.name, zeile: t.zeile };
 }
 
-function zuletztGesehen_(blatt, zeile, bisher) {
-  const jetzt = new Date();
-  if (bisher instanceof Date && jetzt - bisher < 10 * 60 * 1000) return; // nicht bei jeder Anfrage schreiben
-  try { blatt.getRange(zeile, 5).setValue(jetzt); } catch (err) { /* unwichtig */ }
+function tabletsLesen_(ss) {
+  const blatt = ss.getSheetByName(BLATT.tablets);
+  if (!blatt) return [];
+  const werte = blatt.getDataRange().getValues();
+  const liste = [];
+  for (let i = 1; i < werte.length; i++) {
+    const schluessel = text_(werte[i][1]);
+    if (!schluessel) continue;
+    liste.push({
+      name: text_(werte[i][0]) || 'Tablet ' + i,
+      schluessel: schluessel,
+      aktiv: text_(werte[i][2]).toLowerCase() !== 'nein',
+      zeile: i + 1,
+    });
+  }
+  return liste;
+}
+
+/** „Zuletzt gesehen" höchstens alle 10 Minuten schreiben – gemerkt im Zwischenspeicher, nicht im Blatt. */
+function zuletztGesehen_(ss, zeile) {
+  const cache = CacheService.getScriptCache();
+  const merker = 'gesehen_' + zeile;
+  if (cache.get(merker)) return;
+  try {
+    ss.getSheetByName(BLATT.tablets).getRange(zeile, 5).setValue(new Date());
+    cache.put(merker, '1', 600);
+  } catch (err) { /* unwichtig */ }
 }
 
 /** Langer Zufallsschlüssel (64 Zeichen). Entsteht hier im Skript – läuft nie durch Chat oder Repo. */
@@ -451,61 +545,227 @@ function neuerSchluessel() {
     ui.ButtonSet.YES_NO);
   if (antwort !== ui.Button.YES) return;
   blatt.getRange(zeile, 2).setValue(schluesselErzeugen_());
+  zwischenspeicherLeeren_();
   linkFormelSichern_(blatt.getRange(zeile, 4), zeile);
   ui.alert('Erledigt. Den neuen Einrichtungs-Link für „' + name + '" findest du in Spalte D.');
 }
 
 // ================== Kalender ==================
+// Beim Speichern wird der Termin nur vorgemerkt (Spalte „Kalender-Abgleich" = „wartet"). Der Zeitauslöser
+// „kalenderNachziehen" (jede Minute, angelegt von „Einrichten / prüfen") trägt ihn dann ein. So wartet
+// das Tablet nicht auf den Kalender – der ist beim Speichern der langsamste Schritt.
 
-/** Termin passend zur Zeile: anlegen, ändern (✓ bei Abgeholt), bei Storno löschen. */
-function kalenderAbgleichen_(ss, blatt, zeile) {
+function kalenderAn_(e) {
+  return text_(e['Kalender-Spiegelung'] || 'Ja').toLowerCase() !== 'nein';
+}
+
+/** Wert für „Kalender-Abgleich" einer neuen oder geänderten Zeile ('' = Spiegelung aus). */
+function kalenderMarke_(ss) {
+  return kalenderAn_(einstellungen_(ss)) ? KALENDER_WARTET : '';
+}
+
+function kalenderVormerken_(ss, blatt, zeile, werte) {
+  const marke = kalenderMarke_(ss);
+  if (marke) zellenSetzen_(blatt, zeile, werte, SP.KALENDER, [marke]);
+}
+
+/** Bisherige Fehlversuche laut „Kalender-Abgleich"; null = nichts zu tun (erledigt oder aufgegeben). */
+function kalenderVersuche_(wert, auchAufgegebene) {
+  const t = text_(wert);
+  if (t === KALENDER_WARTET) return 0;
+  const m = /^Fehler \((\d+)\//.exec(t);
+  if (!m) return null;
+  if (auchAufgegebene) return 0;
+  return Number(m[1]) < KALENDER_MAX_VERSUCHE ? Number(m[1]) : null;
+}
+
+/** Zeitauslöser (jede Minute): vorgemerkte Termine eintragen. */
+function kalenderNachziehen() {
+  kalenderAbarbeiten_(false);
+}
+
+/** Menü: sofort abgleichen – auch Zeilen, bei denen es schon mehrmals nicht geklappt hat. */
+function kalenderJetztAbgleichen() {
+  const text = kalenderAbarbeiten_(true);
+  SpreadsheetApp.getUi().alert('Kalender abgleichen', text, SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+function kalenderAbarbeiten_(auchAufgegebene) {
+  const ss = tabelle_();
   const e = einstellungen_(ss);
-  if (text_(e['Kalender-Spiegelung'] || 'Ja').toLowerCase() === 'nein') return null;
-  try {
-    const kalender = kalender_(e);
-    const z = blatt.getRange(zeile, 1, 1, KOPF_BESTELLUNGEN.length).getValues()[0];
-    const b = zeileZuBestellung_(z);
-    const eventId = text_(z[SP.EVENT - 1]);
-    let termin = null;
-    if (eventId && eventId.indexOf('KALENDER-FEHLER') !== 0) {
-      try { termin = kalender.getEventById(eventId); } catch (err) { termin = null; }
+  if (!kalenderAn_(e)) return 'Die Kalender-Spiegelung ist aus (Blatt „Einstellungen").';
+  const blatt = ss.getSheetByName(BLATT.bestellungen);
+  const n = blatt ? blatt.getLastRow() - 1 : 0;
+  if (n < 1) return 'Nichts zu tun.';
+  const marken = blatt.getRange(2, SP.KALENDER, n, 1).getValues();
+  if (!marken.some((z) => kalenderVersuche_(z[0], auchAufgegebene) !== null)) return 'Nichts zu tun – alle Termine sind eingetragen.';
+  const ids = blatt.getRange(2, SP.ID, n, 1).getValues();
+  const offen = [];
+  marken.forEach((z, i) => {
+    if (kalenderVersuche_(z[0], auchAufgegebene) !== null && text_(ids[i][0])) offen.push(text_(ids[i][0]));
+  });
+
+  let kalender = null;
+  let kalenderFehler = '';
+  try { kalender = kalender_(e); } catch (err) { kalenderFehler = err.message; }
+  const start = Date.now();
+  let erledigt = 0;
+  let fehler = 0;
+  const lock = LockService.getScriptLock();
+  for (let i = 0; i < offen.length; i++) {
+    if (Date.now() - start > 4 * 60 * 1000) break; // Rest beim nächsten Lauf
+    if (!lock.tryLock(10000)) break;               // App schreibt gerade viel – nächste Minute weiter
+    try {
+      // Unter der Sperre neu lesen: Die Zeile kann inzwischen verschoben oder erneut geändert sein.
+      const t = zeileFinden_(blatt, offen[i]);
+      if (!t) continue;
+      const versuche = kalenderVersuche_(t.werte[SP.KALENDER - 1], auchAufgegebene);
+      if (versuche === null) continue;
+      let meldung = kalenderFehler;
+      if (kalender) {
+        try { kalenderAbgleichen_(kalender, blatt, t.zeile, t.werte); } catch (err) { meldung = err.message; }
+      }
+      blatt.getRange(t.zeile, SP.KALENDER).setValue(
+        meldung ? 'Fehler (' + (versuche + 1) + '/' + KALENDER_MAX_VERSUCHE + '): ' + text_(meldung, 200) : '');
+      SpreadsheetApp.flush();
+      if (meldung) fehler++; else erledigt++;
+    } finally {
+      lock.releaseLock();
     }
-    if (b.status === 'storniert') {
-      if (termin) termin.deleteEvent();
-      blatt.getRange(zeile, SP.EVENT).setValue('');
-      return null;
-    }
-    const datum = datumAusZelle_(z[SP.DATUM - 1]);
-    const titel = (b.status === 'abgeholt' ? '✓ ' : '') + 'Bestellung: ' + b.kunde + ' – ' + b.markt;
-    const beschreibung = [
-      'Markt: ' + b.markt,
-      'Kunde: ' + b.kunde,
-      'Bestellung:\n' + b.bestellung,
-      b.kontakt && 'Kontakt: ' + b.kontakt,
-      b.kommentar && 'Kommentar: ' + b.kommentar,
-      'Aufgenommen von: ' + b.erfasstVon,
-      'Status: ' + STATUS_TEXT[b.status],
-      'Bestell-Nr.: ' + b.id,
-    ].filter(Boolean).join('\n');
-    if (termin) {
-      termin.setTitle(titel);
-      termin.setDescription(beschreibung);
-      termin.setAllDayDate(datum);
-    } else {
-      termin = kalender.createAllDayEvent(titel, datum, { description: beschreibung });
-      blatt.getRange(zeile, SP.EVENT).setValue(termin.getId());
-    }
-    return null;
-  } catch (err) {
-    return 'Gespeichert – aber der Kalendertermin konnte nicht angepasst werden (' + err.message + ').';
+  }
+  const rest = offen.length - erledigt - fehler;
+  return erledigt + ' Termin(e) eingetragen' + (fehler ? ', ' + fehler + ' mit Fehler (siehe Spalte „Kalender-Abgleich")' : '') +
+    (rest ? ', ' + rest + ' folgen beim nächsten Lauf' : '') + '.';
+}
+
+/** Termin passend zur Zeile: anlegen, ändern (✓ bei Abgeholt), bei Storno löschen. Fehler werden geworfen. */
+function kalenderAbgleichen_(kalender, blatt, zeile, z) {
+  const b = zeileZuBestellung_(z);
+  const eventId = text_(z[SP.EVENT - 1]);
+  let termin = null;
+  if (eventId && eventId.indexOf('KALENDER-FEHLER') !== 0) {
+    try { termin = kalender.getEventById(eventId); } catch (err) { termin = null; }
+  }
+  if (b.status === 'storniert') {
+    if (termin) termin.deleteEvent();
+    if (eventId) blatt.getRange(zeile, SP.EVENT).setValue('');
+    return;
+  }
+  const datum = datumAusZelle_(z[SP.DATUM - 1]);
+  if (!datum) throw new Error('Zeile ohne gültiges Datum');
+  const titel = (b.status === 'abgeholt' ? '✓ ' : '') + 'Bestellung: ' + b.kunde + ' – ' + b.markt;
+  const beschreibung = [
+    'Markt: ' + b.markt,
+    'Kunde: ' + b.kunde,
+    'Bestellung:\n' + b.bestellung,
+    b.kontakt && 'Kontakt: ' + b.kontakt,
+    b.kommentar && 'Kommentar: ' + b.kommentar,
+    'Aufgenommen von: ' + b.erfasstVon,
+    'Status: ' + STATUS_TEXT[b.status],
+    'Bestell-Nr.: ' + b.id,
+  ].filter(Boolean).join('\n');
+  if (termin) {
+    termin.setTitle(titel);
+    termin.setDescription(beschreibung);
+    termin.setAllDayDate(datum);
+  } else {
+    termin = kalender.createAllDayEvent(titel, datum, { description: beschreibung });
+    blatt.getRange(zeile, SP.EVENT).setValue(termin.getId());
   }
 }
 
+/** Kalender über seine gemerkte Kennung öffnen (schnell); nur beim ersten Mal oder nach Umbenennen per Name suchen. */
 function kalender_(e) {
   const name = text_(e['Kalender-Name']) || 'Bestellungen';
+  const props = PropertiesService.getScriptProperties();
+  let merk = null;
+  try { merk = JSON.parse(props.getProperty('KALENDER') || 'null'); } catch (err) { merk = null; }
+  if (merk && merk.name === name) {
+    const k = CalendarApp.getCalendarById(merk.id);
+    if (k) return k;
+  }
   const liste = CalendarApp.getCalendarsByName(name);
   if (!liste.length) throw new Error('Kalender „' + name + '" nicht gefunden');
+  props.setProperty('KALENDER', JSON.stringify({ name: name, id: liste[0].getId() }));
   return liste[0];
+}
+
+// ================== Archiv ==================
+
+/** Zeitauslöser (nachts um 3): alte Bestellungen verschieben – nur wenn in den Einstellungen eingeschaltet. */
+function nachtsArchivieren() {
+  const ss = tabelle_();
+  const tage = archivTage_(einstellungen_(ss));
+  if (tage) archivieren_(ss, tage);
+}
+
+/** Menü: sofort archivieren. */
+function archivJetzt() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = tabelle_();
+  zwischenspeicherLeeren_();
+  const tage = archivTage_(einstellungen_(ss));
+  if (!tage) {
+    ui.alert('Bitte erst im Blatt „Einstellungen" bei „Archivieren nach Tagen" eine Zahl eintragen (z. B. 60, mindestens 14).');
+    return;
+  }
+  const n = archivieren_(ss, tage);
+  ui.alert(n ? n + ' Bestellung(en) ins Blatt „Archiv" verschoben.' : 'Keine Bestellung, deren Abholtag älter als ' + tage + ' Tage ist.');
+}
+
+/** „Archivieren nach Tagen": Zahl ab 14, sonst 0 = aus (damit nie etwas Aktuelles verschwindet). */
+function archivTage_(e) {
+  const n = Number(text_(e['Archivieren nach Tagen']).replace(',', '.'));
+  return n >= 14 ? Math.floor(n) : 0;
+}
+
+/**
+ * Verschiebt Zeilen, deren Abholtag länger als `tage` zurückliegt, ans Ende des Blatts „Archiv"
+ * (gleiche Spalten). Weniger Zeilen in „Bestellungen" = schnelleres Laden in der App.
+ */
+function archivieren_(ss, tage) {
+  const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  const grenze = new Date();
+  grenze.setHours(0, 0, 0, 0);
+  grenze.setDate(grenze.getDate() - tage);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const letzte = blatt.getLastRow();
+    if (letzte < 2) return 0;
+    const werte = blatt.getRange(2, 1, letzte - 1, KOPF_BESTELLUNGEN.length).getValues();
+    const alt = [];
+    werte.forEach((z, i) => {
+      const d = datumAusZelle_(z[SP.DATUM - 1]);
+      // Termin noch nicht im Kalender → bleibt, bis der Abgleich durch ist.
+      if (d && d < grenze && kalenderVersuche_(z[SP.KALENDER - 1], false) === null) alt.push(i);
+    });
+    if (!alt.length) return 0;
+
+    const archiv = ss.getSheetByName(BLATT.archiv) || ss.insertSheet(BLATT.archiv);
+    kopfSichern_(archiv, KOPF_BESTELLUNGEN);
+    formateSetzen_(archiv);
+    const ziel = archiv.getLastRow() + 1;
+    const fehlt = ziel + alt.length - 1 - archiv.getMaxRows();
+    if (fehlt > 0) archiv.insertRowsAfter(archiv.getMaxRows(), fehlt);
+    archiv.getRange(ziel, 1, alt.length, KOPF_BESTELLUNGEN.length).setValues(alt.map((i) => werte[i]));
+    SpreadsheetApp.flush();
+
+    // Google lässt nicht alle Zeilen unter der Überschrift löschen → notfalls eine leere anhängen.
+    if (letzte === blatt.getMaxRows()) blatt.insertRowsAfter(letzte, 1);
+    // Von unten nach oben löschen, zusammenhängende Zeilen in einem Schritt.
+    for (let j = alt.length - 1; j >= 0;) {
+      let k = j;
+      while (k > 0 && alt[k - 1] === alt[k] - 1) k--;
+      blatt.deleteRows(alt[k] + 2, j - k + 1);
+      j = k - 1;
+    }
+    SpreadsheetApp.flush();
+    protokoll_(ss, '', 'Archiviert', '', alt.length + ' Bestellung(en) mit Abholtag vor ' + Utilities.formatDate(grenze, Session.getScriptTimeZone(), 'dd.MM.yyyy'), '', '');
+    return alt.length;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ================== Protokoll ==================
@@ -529,13 +789,13 @@ function protokoll_(ss, id, aktion, mitarbeiter, details, geraet, tablet) {
 function einrichten() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   PropertiesService.getScriptProperties().setProperty('TABELLE_ID', ss.getId());
+  zwischenspeicherLeeren_();
   const meldungen = [];
 
   // Bestellungen + Protokoll: fehlende Spaltenüberschriften ergänzen, Formate setzen
   const bestellungen = ss.getSheetByName(BLATT.bestellungen) || ss.insertSheet(BLATT.bestellungen);
   kopfSichern_(bestellungen, KOPF_BESTELLUNGEN);
-  bestellungen.getRange('D2:D').setNumberFormat('dd.mm.yyyy');
-  ['A', 'N', 'P', 'R'].forEach((s) => bestellungen.getRange(s + '2:' + s).setNumberFormat('dd.mm.yyyy hh:mm'));
+  formateSetzen_(bestellungen);
   kopfSichern_(ss.getSheetByName(BLATT.protokoll) || ss.insertSheet(BLATT.protokoll), KOPF_PROTOKOLL);
 
   // Konfiguration
@@ -592,9 +852,36 @@ function einrichten() {
 
   if (!text_(e['Admin-PIN'])) meldungen.push('⚠ Noch keine Admin-PIN im Blatt „Einstellungen".');
 
+  meldungen.push(ausloeserSichern_());
+  const tage = archivTage_(e);
+  meldungen.push(tage ? 'Archiv: Bestellungen älter als ' + tage + ' Tage wandern nachts ins Blatt „Archiv".' : 'Archiv: aus.');
+  zwischenspeicherLeeren_();
+
   const text = meldungen.join('\n');
   Logger.log(text);
   try { SpreadsheetApp.getUi().alert('Bestell-App – Einrichtung', text, SpreadsheetApp.getUi().ButtonSet.OK); } catch (err) { /* ohne Oberfläche */ }
+}
+
+/** Zeitauslöser anlegen, falls sie fehlen: Kalender jede Minute nachziehen, nachts archivieren. */
+function ausloeserSichern_() {
+  const vorhanden = ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction());
+  const neu = [];
+  if (vorhanden.indexOf('kalenderNachziehen') === -1) {
+    ScriptApp.newTrigger('kalenderNachziehen').timeBased().everyMinutes(1).create();
+    neu.push('Kalender jede Minute');
+  }
+  if (vorhanden.indexOf('nachtsArchivieren') === -1) {
+    ScriptApp.newTrigger('nachtsArchivieren').timeBased().atHour(3).everyDays(1).create();
+    neu.push('Archiv nachts');
+  }
+  return 'Zeitauslöser: ' + (neu.length ? neu.join(', ') + ' neu angelegt ✓' : 'vorhanden ✓');
+}
+
+/** Datums- und Textformate für „Bestellungen" und „Archiv". Text, damit z. B. 0171… oder +49… nicht zur Zahl wird. */
+function formateSetzen_(blatt) {
+  blatt.getRange('D2:D').setNumberFormat('dd.mm.yyyy');
+  ['A', 'N', 'P', 'R'].forEach((s) => blatt.getRange(s + '2:' + s).setNumberFormat('dd.mm.yyyy hh:mm'));
+  ['C', 'E', 'F', 'G', 'H'].forEach((s) => blatt.getRange(s + '2:' + s).setNumberFormat('@'));
 }
 
 function kopfSichern_(blatt, kopf) {
@@ -622,6 +909,26 @@ function benannterBereich_(ss, blatt, name, beschriftung) {
   for (let i = 0; i < zeilen.length; i++) {
     if (text_(zeilen[i][0]) === beschriftung) { ss.setNamedRange(name, blatt.getRange(i + 1, 2)); return; }
   }
+}
+
+// ================== Messung (Anzeige „Geschwindigkeit" in den App-Einstellungen) ==================
+
+let UHR_ = null;
+
+function uhrStarten_() {
+  UHR_ = { start: Date.now(), letzte: Date.now(), schritte: {} };
+}
+
+/** Zeit seit dem letzten Schritt unter `name` verbuchen. */
+function messen_(name) {
+  if (!UHR_) return;
+  const jetzt = Date.now();
+  UHR_.schritte[name] = (UHR_.schritte[name] || 0) + (jetzt - UHR_.letzte);
+  UHR_.letzte = jetzt;
+}
+
+function messung_() {
+  return UHR_ ? { server: Date.now() - UHR_.start, schritte: UHR_.schritte } : null;
 }
 
 // ================== Helfer ==================

@@ -552,6 +552,10 @@ h1, h2, h3, p { margin: 0; }
   margin-bottom: 12px;
 }
 .karte p { margin: 6px 0; }
+/* Einstellungen → Geschwindigkeit */
+.messung { display: flex; flex-direction: column; gap: 2px; padding: 10px 0; border-top: 1px solid var(--kopf-linie); }
+.messung:last-of-type { margin-bottom: 14px; }
+.messung .hinweis-text { font-size: 15px; }
 
 /* ---------- Formular ---------- */
 

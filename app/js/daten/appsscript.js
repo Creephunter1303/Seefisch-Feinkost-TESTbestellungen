@@ -7,6 +7,7 @@
 import { Verbindungsfehler, Zugangsfehler, Serverfehler } from './fehler.js';
 import { geraeteId } from '../speicher.js';
 import { APP_VERSION } from '../version.js';
+import { messungMerken } from '../messung.js';
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 
@@ -20,6 +21,7 @@ export class AppsScriptDaten {
   }
 
   async _senden(aktion, daten = {}) {
+    const beginn = performance.now();
     let antwort;
     try {
       antwort = await fetch(this.api, {
@@ -39,6 +41,11 @@ export class AppsScriptDaten {
     } catch (e) {
       throw new Verbindungsfehler('Unerwartete Antwort vom Server.');
     }
+    // Gesamtzeit am Tablet; „zeit" schickt das Skript (ab Backend-Stand mit Messung) mit.
+    messungMerken({
+      aktion, ok: !!json.ok, gesamt: Math.round(performance.now() - beginn),
+      server: json.zeit ? json.zeit.server : null, schritte: json.zeit ? json.zeit.schritte : null,
+    });
     if (!json.ok) {
       if (json.code === 'schluessel') throw new Zugangsfehler(json.fehler);
       throw new Serverfehler(json.fehler);

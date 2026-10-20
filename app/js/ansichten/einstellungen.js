@@ -10,6 +10,7 @@ import { demoEinstellungen, demoEinstellungenSpeichern, demoDatenZuruecksetzen }
 import { verbindungTrennen } from '../daten/index.js';
 import { APP_VERSION } from '../version.js';
 import { linkEinfuegen } from './link-einfuegen.js';
+import { messungen, messungenLoeschen } from '../messung.js';
 
 function abschnitt(titel, ...inhalt) {
   return h('section', { class: 'karte' }, h('h2', null, titel), inhalt);
@@ -91,11 +92,54 @@ export function einstellungenZeichnen(app) {
         !app.istDemo && z.gesperrt && linkEinfuegen(),   // neuer Schlüssel → neuen Link einfügen
         !app.istDemo && abmeldenKnopf(app)),
 
+      geschwindigkeit(app),
+
       app.istDemo && demoAbschnitt(app),
 
       abschnitt('Über diese App',
         h('p', null, 'Seefisch-Feinkost · Bestellungen · Version ' + APP_VERSION + (app.istDemo ? ' (Prototyp)' : '')),
         h('p', { class: 'hinweis-text' }, 'Geräte-Kennung: ' + geraeteId()))));
+}
+
+const AKTIONEN = [
+  ['neu', 'Neue Bestellung speichern'],
+  ['aendern', 'Änderung speichern'],
+  ['stornieren', 'Stornieren'],
+  ['status', 'Abgeholt / Rückgängig'],
+  ['laden', 'Übersicht laden'],
+];
+const SCHRITTE = {
+  start: 'Tabelle öffnen', tablet: 'Tablet prüfen', konfig: 'Märkte und Mitarbeiter', suchen: 'Bestellung suchen',
+  schreiben: 'Schreiben', protokoll: 'Protokoll', lesen: 'Bestellungen lesen',
+};
+const sek = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
+
+/** Wie lange das Tablet zuletzt auf Google gewartet hat – Grundlage fürs Schnellermachen. */
+function geschwindigkeit(app) {
+  const alle = messungen().filter((m) => m.ok);
+  if (app.istDemo && !alle.length) return null;
+  const zeilen = AKTIONEN.map(([aktion, titel]) => {
+    const liste = alle.filter((m) => m.aktion === aktion).slice(-10);
+    if (!liste.length) return null;
+    const letzte = liste[liste.length - 1];
+    const schnitt = liste.reduce((s, m) => s + m.gesamt, 0) / liste.length;
+    const schritte = letzte.schritte
+      ? Object.keys(letzte.schritte).map((k) => (SCHRITTE[k] || k) + ' ' + sek(letzte.schritte[k])).join(' · ')
+      : '';
+    return h('div', { class: 'messung' },
+      h('strong', null, titel),
+      h('span', null, 'zuletzt ' + sek(letzte.gesamt) + (liste.length > 1 ? ' · Schnitt ' + sek(schnitt) + ' (' + liste.length + '×)' : '')),
+      letzte.server !== null && letzte.server !== undefined && h('span', { class: 'hinweis-text' },
+        'Davon im Google-Skript ' + sek(letzte.server) + (schritte ? ' (' + schritte + ')' : '') +
+        ' · Netz und Start bei Google ' + sek(Math.max(0, letzte.gesamt - letzte.server))));
+  }).filter(Boolean);
+  return abschnitt('Geschwindigkeit',
+    h('p', { class: 'hinweis-text' }, 'So lange hat dieses Tablet zuletzt auf die Google-Tabelle gewartet. Die Werte bleiben nur auf diesem Tablet.'),
+    zeilen.length ? zeilen : h('p', null, 'Noch keine Messwerte – sie entstehen beim nächsten Laden oder Speichern.'),
+    zeilen.length > 0 && h('button', {
+      type: 'button', class: 'knopf breit',
+      onclick: () => { messungenLoeschen(); app.render(); toast('Messwerte gelöscht.'); },
+    }, 'Messwerte löschen'));
 }
 
 function demoAbschnitt(app) {

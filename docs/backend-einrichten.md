@@ -69,19 +69,26 @@ Alles mit **dem Google-Konto** machen, dem die Tabelle und der Kalender „Beste
 
 | Aufgabe | So geht's |
 |---|---|
-| Tablet sperren (verloren/gestohlen) | Blatt „Tablets" → Spalte **Aktiv** auf **Nein**. Wirkt sofort. |
+| Tablet sperren (verloren/gestohlen) | Blatt „Tablets" → Spalte **Aktiv** auf **Nein**. Wirkt sofort (spätestens nach 10 Minuten). |
 | Neuen Schlüssel vergeben | In die Zeile des Tablets klicken → **Bestell-App → Neuen Schlüssel für markiertes Tablet**. Danach Tablet mit dem neuen Link (Spalte D) neu einrichten. |
 | Weiteres Tablet | Neue Zeile mit Namen → **Einrichten / prüfen** erzeugt Schlüssel und Link. |
 | Tablet abmelden (zurück zu Beispieldaten) | Auf dem Tablet: Zahnrad → **Tablet abmelden (Admin-PIN)**. Ist das Tablet gesperrt, geht es ohne PIN. |
 | Gesperrtes Gerät / neuer Schlüssel | Neuen Link (Spalte D) öffnen oder in der App ins Feld **Einrichtungs-Link einfügen** kopieren – das Feld erscheint bei gesperrtem Gerät automatisch. |
 | Wann war ein Tablet zuletzt online? | Spalte **Zuletzt gesehen**. |
 | Kalender aus-/einschalten | Blatt „Einstellungen" → Kalender-Spiegelung **Ja/Nein**. |
+| Wann kommt der Termin in den Kalender? | Etwa **1–2 Minuten** nach dem Speichern (das Tablet wartet nicht darauf). Bis dahin steht im Blatt „Bestellungen", Spalte **Kalender-Abgleich**, „wartet". |
+| Kalender-Fehler | Spalte **Kalender-Abgleich** zeigt „Fehler (n/5): …". Nach 5 Versuchen hört das Skript auf. Ursache beheben (z. B. Kalender-Name im Blatt „Einstellungen"), dann **Bestell-App → Kalender jetzt abgleichen**. |
+| Alte Bestellungen archivieren | Blatt „Einstellungen" → **Archivieren nach Tagen** eine Zahl eintragen (z. B. **60**). Dann wandern Bestellungen, deren Abholtag länger zurückliegt, jede Nacht ins Blatt **„Archiv"** (nichts wird gelöscht). **Nein** = aus. Sofort: **Bestell-App → Alte Bestellungen jetzt archivieren**. |
 | Märkte, Fahrzeuge, Mitarbeiter | Blatt „Konfiguration" wie bisher – die Tablets übernehmen es beim nächsten Aktualisieren. |
 
 ## Wenn ich später neuen Code schicke
 
-Code wie in Schritt 1 ersetzen und speichern → **Bereitstellen → Bereitstellungen verwalten** →
-Stift-Symbol → Version: **Neue Version** → **Bereitstellen**. Die Web-App-Adresse bleibt gleich.
+1. Code wie in Schritt 1 ersetzen und **Speichern**.
+2. Zum Tab mit der **Tabelle** → Seite neu laden → **Bestell-App → Einrichten / prüfen**.
+   Fragt Google nach neuen Berechtigungen: wie in Schritt 2 **Zulassen**, danach
+   **Einrichten / prüfen** noch einmal.
+3. Im Skript-Editor **Bereitstellen → Bereitstellungen verwalten** → Stift-Symbol →
+   Version: **Neue Version** → **Bereitstellen**. Die Web-App-Adresse bleibt gleich.
 
 ⚠ **Nicht** „Neue Bereitstellung" wählen und die alte archivieren: Das ergibt eine **neue Adresse**,
 und alle Tablets verlieren die Verbindung. Dann neue Adresse ins Blatt „Einstellungen" und jedes
