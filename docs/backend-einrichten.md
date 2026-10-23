@@ -79,7 +79,32 @@ Alles mit **dem Google-Konto** machen, dem die Tabelle und der Kalender „Beste
 | Wann kommt der Termin in den Kalender? | Etwa **1–2 Minuten** nach dem Speichern (das Tablet wartet nicht darauf). Bis dahin steht im Blatt „Bestellungen", Spalte **Kalender-Abgleich**, „wartet". |
 | Kalender-Fehler | Spalte **Kalender-Abgleich** zeigt „Fehler (n/5): …". Nach 5 Versuchen hört das Skript auf. Ursache beheben (z. B. Kalender-Name im Blatt „Einstellungen"), dann **Bestell-App → Kalender jetzt abgleichen**. |
 | Alte Bestellungen archivieren | Blatt „Einstellungen" → **Archivieren nach Tagen** eine Zahl eintragen (z. B. **60**). Dann wandern Bestellungen, deren Abholtag länger zurückliegt, jede Nacht ins Blatt **„Archiv"** (nichts wird gelöscht). **Nein** = aus. Sofort: **Bestell-App → Alte Bestellungen jetzt archivieren**. |
+| Bestell-Mails (Übersicht für den Einkauf) | Siehe unten **„Bestell-Mails"**. |
 | Märkte, Fahrzeuge, Mitarbeiter | Blatt „Konfiguration" wie bisher – die Tablets übernehmen es beim nächsten Aktualisieren. |
+
+## Bestell-Mails
+
+Das Skript schickt zu festen Zeiten eine Mail mit allen **offenen** Bestellungen eines Zeitraums
+(alle Fahrzeuge und Märkte zusammen, sortiert nach Abholtag). Eingestellt wird im Blatt **„Bestell-Mails"** –
+eine Zeile pro Mail:
+
+| Spalte | Bedeutung | Beispiel |
+|---|---|---|
+| Versand-Tag | An welchem Wochentag die Mail kommt | `Mo` |
+| Uhrzeit | Ab wann (die Mail kommt bis zu 10 Minuten später) | `8:00` |
+| Abholtage von / bis | Welche Abholtage drinstehen. Ab dem Versandtag gezählt, der Versandtag selbst zählt mit. | `Mo` / `Sa` |
+| Empfänger | Eine oder mehrere Mail-Adressen, mit Komma getrennt | `a@…, b@…` |
+| Aktiv | **Nein** = Zeile ruht | `Ja` |
+| Zuletzt gesendet / Ergebnis | Schreibt das Skript selbst (z. B. „7 Bestellung(en) an 2 Empfänger" oder ⚠ mit Grund) | |
+
+Beispiele: **So** · 18:00 · **Mo–Sa** = am Sonntag die ganze kommende Woche.
+**Mi** · 8:00 · **Do–Sa** = mittwochs, was bis Samstag noch ansteht.
+
+- **Weitere Mail:** einfach eine Zeile darunter ergänzen. **Abschalten:** Aktiv = Nein.
+- **Ausprobieren:** in die Zeile klicken → **Bestell-App → Bestell-Mail testen (markierte Zeile, nur an mich)**.
+  Die Test-Mail geht nur an dein eigenes Google-Konto.
+- Die Mails kommen von deinem Google-Konto (Absendername „Seefisch Bestellungen").
+  Landet die erste im Spam: dort „Kein Spam" wählen.
 
 ## Wenn ich später neuen Code schicke
 

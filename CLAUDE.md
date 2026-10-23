@@ -22,6 +22,9 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Hand-Änderung); Antwort ohne erneutes Lesen der Zeile; Suche per TextFinder. Jede Antwort enthält
   `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit".
   Archiv (Blatt „Archiv", Einstellung „Archivieren nach Tagen", Standard „Nein", mind. 14) nachts.
+- Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
+  Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an
+  das eigene Konto. Keine Mail-Adressen ins Repo (Beispielzeilen ohne Empfänger).
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
 - Veröffentlichung: GitHub Pages per Actions (`.github/workflows/pages.yml`, Ordner `app/`).
   **Repo ist öffentlich** → keine echten Mitarbeiternamen, keine Tabellen-ID, keine Schlüssel ins Repo.

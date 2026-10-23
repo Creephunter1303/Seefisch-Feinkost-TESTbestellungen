@@ -27,8 +27,9 @@ FakeSheet.prototype = {
   getDataRange() { return new FakeRange(this, 1, 1, Math.max(1, this.getLastRow()), Math.max(1, this.getLastColumn())); },
   appendRow(v) { const r = this.getLastRow() + 1; const row = this.cell(r, v.length); v.forEach((x, i) => { row[i] = x; }); },
   deleteRows(r, n) { this.d.splice(r - 1, n); },
-  getActiveRange() { return null; },
+  getActiveRange() { return AKTIV_ZEILE ? new FakeRange(this, AKTIV_ZEILE, 1, 1, 1) : null; },
 };
+var AKTIV_ZEILE = 0; var AKTIV_BLATT = '';
 function FakeRange(s, r, c, nr, nc) { this.s = s; this.r = r; this.c = c; this.nr = nr; this.nc = nc; }
 FakeRange.prototype = {
   getValues() { const out = []; for (let i = 0; i < this.nr; i++) { const row = []; for (let j = 0; j < this.nc; j++) { const rr = this.s.d[this.r + i - 1]; const v = rr ? rr[this.c + j - 1] : undefined; row.push(v === undefined ? '' : v); } out.push(row); } return out; },
@@ -37,7 +38,8 @@ FakeRange.prototype = {
   setValue(x) { this.s.cell(this.r, this.c)[this.c - 1] = x; return this; },
   setNumberFormat() { return this; }, setFontWeight() { return this; },
   getRow() { return this.r; }, getSheet() { return this.s; },
-  getFormula() { return ''; }, setFormula() { return this; }, getDisplayValue() { return ''; },
+  getFormula() { return ''; }, setFormula() { return this; }, getDisplayValue() { return String(this.getValue()); },
+  setDataValidation() { return this; },
   createTextFinder(t) { const rg = this; return { matchEntireCell() { return this; }, matchCase() { return this; },
     findNext() { const v = rg.getValues(); for (let i = 0; i < v.length; i++) if (String(v[i][0]) === t) return new FakeRange(rg.s, rg.r + i, rg.c, 1, 1); return null; } }; },
 };
@@ -45,10 +47,12 @@ var SHEETS = {};
 var SS = {
   getSheetByName(n) { return SHEETS[n] || null; },
   insertSheet(n) { SHEETS[n] = new FakeSheet(n, []); return SHEETS[n]; },
+  getActiveSheet() { return SHEETS[AKTIV_BLATT]; },
   getId() { return 'TEST-ID'; }, getRangeByName() { return {}; }, setNamedRange() {},
 };
 var FLUSHES = 0;
-var SpreadsheetApp = { getActiveSpreadsheet() { return SS; }, openById() { return SS; }, flush() { FLUSHES++; },
+function FakeRegel() { const r = { requireValueInList() { return r; }, setAllowInvalid() { return r; }, build() { return {}; } }; return r; }
+var SpreadsheetApp = { getActiveSpreadsheet() { return SS; }, openById() { return SS; }, flush() { FLUSHES++; }, newDataValidation: FakeRegel,
   getUi() { return { alert(a, b) { LOG.push('ALERT ' + a + ' ' + (b || '')); }, ButtonSet: { OK: 1 }, createMenu() { return { addItem() { return this; }, addToUi() {} }; } }; } };
 var CACHE = {};
 var CacheService = { getScriptCache() { return { get(k) { return CACHE[k] || null; }, put(k, v) { CACHE[k] = v; }, remove(k) { delete CACHE[k]; } }; } };
@@ -64,11 +68,14 @@ var KAL = { getId() { return 'kal-1'; }, getName() { return 'Bestellungen'; },
 var CalendarApp = { getCalendarsByName(n) { KAL_SUCHE++; return KAL_DA && n === 'Bestellungen' ? [KAL] : []; }, getCalendarById(id) { return KAL_DA && id === 'kal-1' ? KAL : null; } };
 function pad(n) { return (n < 10 ? '0' : '') + n; }
 var Utilities = {
-  formatDate(d, tz, f) { return f.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate())); },
+  formatDate(d, tz, f) { return f.replace('yyyy', d.getFullYear()).replace('MM', pad(d.getMonth() + 1)).replace('dd', pad(d.getDate())).replace('HH', pad(d.getHours())).replace('mm', pad(d.getMinutes())); },
   computeDigest(a, t) { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0; return [h & 255, (h >> 8) & 255, (h >> 16) & 255]; },
   DigestAlgorithm: { MD5: 1 }, Charset: { UTF_8: 1 },
 };
-var Session = { getScriptTimeZone() { return 'Europe/Berlin'; } };
+var Session = { getScriptTimeZone() { return 'Europe/Berlin'; }, getEffectiveUser() { return { getEmail() { return 'ich@example.org'; } }; } };
+var MAILS = [];
+var MAIL_KAPUTT = false;
+var MailApp = { sendEmail(o) { if (MAIL_KAPUTT) throw new Error('Kontingent erschöpft'); MAILS.push(o); }, getRemainingDailyQuota() { return 100; } };
 var ContentService = { createTextOutput(t) { return { text: t, setMimeType() { return this; } }; }, MimeType: { JSON: 1 } };
 var Logger = { log(x) { LOG.push(x); } };
 var TRIGGERS = [];

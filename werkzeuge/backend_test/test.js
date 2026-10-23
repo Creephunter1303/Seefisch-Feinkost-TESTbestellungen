@@ -15,9 +15,9 @@ SHEETS['Bestellungen'] = new FakeSheet('Bestellungen', [KOPF_BESTELLUNGEN.slice(
 
 einrichten();
 ok(SHEETS['Bestellungen'].d[0][20] === 'Kalender-Abgleich', 'Einrichten ergänzt Spalte U „Kalender-Abgleich"');
-ok(TRIGGERS.join() === 'kalenderNachziehen,nachtsArchivieren', 'Einrichten legt beide Zeitauslöser an');
+ok(TRIGGERS.join() === 'kalenderNachziehen,nachtsArchivieren,bestellMailsPruefen', 'Einrichten legt alle drei Zeitauslöser an');
 einrichten();
-ok(TRIGGERS.length === 2, 'Zweites Einrichten legt keine doppelten Auslöser an');
+ok(TRIGGERS.length === 3, 'Zweites Einrichten legt keine doppelten Auslöser an');
 ok(SHEETS['Einstellungen'].d.some((z) => z[0] === 'Archivieren nach Tagen' && z[1] === 'Nein'), 'Einstellung „Archivieren nach Tagen" = Nein angelegt');
 
 let r = post({ aktion: 'laden' });
@@ -123,4 +123,66 @@ ok(!r.ok && /Unbekannter Mitarbeiter/.test(r.fehler) && r.zeit, 'Ablehnung kommt
 SHEETS['Konfiguration'].d = [['Mitarbeiter']]; onEdit({ range: SHEETS['Konfiguration'].getRange(1, 1) });
 r = post({ aktion: 'laden' });
 ok(!r.ok && /Konfiguration unvollständig/.test(r.fehler), 'Leere Konfiguration: verständliche Meldung');
+
+// Bestell-Mails
+const mb = SHEETS['Bestell-Mails'];
+ok(mb && mb.d.length === 3 && mb.d[1].join() === 'Mo,8:00,Mo,Sa,,Ja' && mb.d[2].join() === 'Mi,8:00,Do,Sa,,Ja', 'Einrichten legt „Bestell-Mails" mit zwei Beispielzeilen an');
+function um(tag, h, m) { return new Date(tag.getFullYear(), tag.getMonth(), tag.getDate(), h, m || 0); }
+function plus(tag, n) { const d = new Date(tag.getFullYear(), tag.getMonth(), tag.getDate()); d.setDate(d.getDate() + n); return d; }
+const W = tagMit(3, 8); // ein Mittwoch, gut eine Woche voraus
+function mz(id, tag, status, ware, kunde, kommentar) { const z = new Array(21).fill(''); z[SP.ID - 1] = id; z[SP.DATUM - 1] = tag; z[SP.STATUS - 1] = status; z[SP.BESTELLUNG - 1] = ware; z[SP.KUNDE - 1] = kunde || 'K'; z[SP.MARKT - 1] = 'Celle'; z[SP.KONTAKT - 1] = '0171 1'; z[SP.KOMMENTAR - 1] = kommentar || ''; b.appendRow(z); }
+mz('M1', plus(W, 1), 'Offen', '2 kg Lachs\n1 Aal', 'Kunde <b>X</b>', 'filetiert');
+mz('M2', plus(W, 3), 'Offen', 'Krabben');
+mz('M3', plus(W, 2), 'Storniert', 'STORNO-WARE');
+mz('M4', plus(W, 2), 'Abgeholt', 'ABGEHOLT-WARE');
+mz('M5', plus(W, -1), 'Offen', 'VORHER-WARE');
+mz('M6', plus(W, 5), 'Offen', 'SPAETER-WARE');
+
+let n = bestellMailsVersenden_(SS, um(W, 9));
+ok(n === 0 && MAILS.length === 0 && /Keine Empfänger/.test(mb.d[2][7]) && !mb.d[2][6], 'Ohne Empfänger: keine Mail, Hinweis in „Ergebnis" – ' + mb.d[2][7]);
+ok(!mb.d[1][7], 'Montags-Zeile am Mittwoch nicht angefasst');
+mb.d[2][4] = 'a@example.org, b@example.org';
+bestellMailsVersenden_(SS, um(W, 7, 50));
+ok(MAILS.length === 0, 'Vor der Uhrzeit: keine Mail');
+bestellMailsVersenden_(SS, um(W, 9));
+const m = MAILS[0] || {};
+ok(MAILS.length === 1 && m.to === 'a@example.org,b@example.org', 'Fällig: eine Mail an beide Empfänger');
+ok(/: 2$/.test(m.subject) && /^Offene Bestellungen Do /.test(m.subject), 'Betreff mit Zeitraum und Anzahl – ' + m.subject);
+ok(m.htmlBody.indexOf('2 kg Lachs<br>1 Aal') > -1 && m.htmlBody.indexOf('Krabben') > -1, 'Mail enthält die offenen Bestellungen Do–Sa');
+ok(!/STORNO|ABGEHOLT|VORHER|SPAETER/.test(m.htmlBody + m.body), 'Mail ohne Storniertes, Abgeholtes und Tage außerhalb des Zeitraums');
+ok(m.htmlBody.indexOf('Kunde &lt;b&gt;X&lt;/b&gt;') > -1 && m.htmlBody.indexOf('<b>X') === -1, 'Eingaben in der Mail nicht als HTML');
+ok(m.htmlBody.indexOf('filetiert') > -1 && m.body.indexOf('Kommentar: filetiert') > -1, 'Kommentar in HTML- und Text-Mail');
+ok(m.htmlBody.indexOf('Donnerstag') < m.htmlBody.indexOf('Samstag'), 'Nach Abholtag sortiert');
+ok(mb.d[2][6] instanceof Date && mb.d[2][7] === '2 Bestellung(en) an 2 Empfänger', '„Zuletzt gesendet" und „Ergebnis" geschrieben');
+bestellMailsVersenden_(SS, um(W, 9, 10));
+bestellMailsVersenden_(SS, um(W, 23, 50));
+ok(MAILS.length === 1, 'Am selben Tag nicht noch einmal');
+
+let zr = mailZeitraum_(um(plus(W, 4), 18), 1, 6);
+ok(iso(zr.start) === iso(plus(W, 5)) && iso(zr.ende) === iso(plus(W, 10)), 'Sonntag, Mo–Sa: die ganze nächste Woche');
+zr = mailZeitraum_(um(plus(W, 5), 8), 1, 6);
+ok(iso(zr.start) === iso(plus(W, 5)) && iso(zr.ende) === iso(plus(W, 10)), 'Montag, Mo–Sa: ab heute bis Samstag');
+zr = mailZeitraum_(um(W, 8), 4, 4);
+ok(iso(zr.start) === iso(plus(W, 1)) && iso(zr.ende) === iso(plus(W, 1)), 'Nur ein Tag (von = bis)');
+
+MAIL_KAPUTT = true;
+bestellMailsVersenden_(SS, um(plus(W, 7), 9));
+ok(MAILS.length === 1 && /Fehler beim Senden/.test(mb.d[2][7]) && iso(mb.d[2][6]) === iso(W), 'Senden scheitert: Hinweis, „Zuletzt gesendet" bleibt');
+MAIL_KAPUTT = false;
+bestellMailsVersenden_(SS, um(plus(W, 7), 9, 10));
+ok(MAILS.length === 2 && /^Offene Bestellungen .*: keine$/.test(MAILS[1].subject), 'Nächster Versuch klappt; Woche ohne Bestellungen → „keine" – ' + MAILS[1].subject);
+
+AKTIV_BLATT = 'Bestell-Mails'; AKTIV_ZEILE = 3;
+const vorTest = mb.d[2][6];
+bestellMailTesten();
+ok(MAILS.length === 3 && MAILS[2].to === 'ich@example.org' && /^\[Test\]/.test(MAILS[2].subject) && mb.d[2][6] === vorTest, 'Test-Mail nur an mich, „Zuletzt gesendet" unverändert');
+AKTIV_ZEILE = 0;
+
+mb.d[2][5] = 'Nein';
+bestellMailsVersenden_(SS, um(plus(W, 14), 9));
+ok(MAILS.length === 3, 'Aktiv = Nein: keine Mail');
+mb.d[2][5] = 'Ja'; mb.d[2][4] = 'a@example.org, kaputt';
+bestellMailsVersenden_(SS, um(plus(W, 14), 9));
+ok(MAILS.length === 3 && /kaputt/.test(mb.d[2][7]), 'Ungültige Adresse: keine Mail, Hinweis nennt sie');
+
 print(FEHLER ? FEHLER + ' FEHLER' : 'ALLES OK');

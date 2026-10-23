@@ -18,6 +18,7 @@ const BLATT = {
   einstellungen: 'Einstellungen',
   tablets: 'Tablets',
   archiv: 'Archiv',
+  mails: 'Bestell-Mails',
 };
 
 // Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–U neu.
@@ -57,6 +58,11 @@ const KALENDER_MAX_VERSUCHE = 5;
 // Tablets, Konfiguration und Einstellungen kurz zwischenspeichern; Änderungen von Hand leeren den Speicher sofort (onEdit).
 const CACHE_GRUNDDATEN = 'grunddaten';
 const CACHE_SEKUNDEN = 600;
+// Blatt „Bestell-Mails": pro Zeile eine Mail mit den offenen Bestellungen, z. B. montags 8:00 für Mo–Sa.
+const KOPF_MAILS = ['Versand-Tag', 'Uhrzeit', 'Abholtage von', 'bis', 'Empfänger (mit Komma getrennt)', 'Aktiv', 'Zuletzt gesendet', 'Ergebnis'];
+const MAILS_BEISPIEL = [['Mo', '8:00', 'Mo', 'Sa', '', 'Ja'], ['Mi', '8:00', 'Do', 'Sa', '', 'Ja']];
+const TAG_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const TAG_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
 // ================== Menü in der Tabelle ==================
 
@@ -66,6 +72,7 @@ function onOpen() {
     .addItem('Neuen Schlüssel für markiertes Tablet', 'neuerSchluessel')
     .addItem('Kalender jetzt abgleichen', 'kalenderJetztAbgleichen')
     .addItem('Alte Bestellungen jetzt archivieren', 'archivJetzt')
+    .addItem('Bestell-Mail testen (markierte Zeile, nur an mich)', 'bestellMailTesten')
     .addToUi();
 }
 
@@ -768,6 +775,180 @@ function archivieren_(ss, tage) {
   }
 }
 
+// ================== Bestell-Mails ==================
+
+/** Zeitauslöser (alle 10 Minuten): fällige Zeilen im Blatt „Bestell-Mails" verschicken. */
+function bestellMailsPruefen() {
+  bestellMailsVersenden_(tabelle_(), new Date());
+}
+
+/** Menü: Mail der markierten Zeile sofort an das eigene Konto (ändert „Zuletzt gesendet" nicht). */
+function bestellMailTesten() {
+  const ui = SpreadsheetApp.getUi();
+  const ss = tabelle_();
+  const blatt = ss.getActiveSheet();
+  const zelle = blatt.getActiveRange();
+  if (blatt.getName() !== BLATT.mails || !zelle || zelle.getRow() < 2) {
+    ui.alert('Bitte im Blatt „' + BLATT.mails + '" in die Zeile der Mail klicken, die du testen willst.');
+    return;
+  }
+  const z = mailZeileLesen_(blatt, zelle.getRow());
+  if (z.fehler) { ui.alert('⚠ ' + z.fehler); return; }
+  const an = Session.getEffectiveUser().getEmail();
+  const n = bestellMailSenden_(ss, z, new Date(), [an], true);
+  ui.alert('Test-Mail an ' + an + ' geschickt (' + n + ' offene Bestellung(en)). Die eingetragenen Empfänger bekommen nichts.');
+}
+
+/** Alle Zeilen prüfen; fällig = heute ist der Versand-Tag, die Uhrzeit ist erreicht und heute wurde noch nicht gesendet. */
+function bestellMailsVersenden_(ss, jetzt) {
+  const blatt = ss.getSheetByName(BLATT.mails);
+  if (!blatt || blatt.getLastRow() < 2) return 0;
+  let gesendet = 0;
+  for (let zeile = 2; zeile <= blatt.getLastRow(); zeile++) {
+    const z = mailZeileLesen_(blatt, zeile);
+    if (!z.aktiv || z.versandTag !== jetzt.getDay()) continue;
+    const faellig = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate(), z.stunde || 0, z.minute || 0);
+    if (jetzt < faellig || (z.zuletzt && z.zuletzt >= faellig)) continue;
+    if (z.fehler) {
+      // Nicht senden, nur Hinweis – wird der Fehler am selben Tag behoben, geht die Mail noch raus.
+      const hinweis = '⚠ ' + tagKurz_(jetzt) + ' nicht gesendet: ' + z.fehler;
+      if (text_(blatt.getRange(zeile, 8).getValue()) !== hinweis) blatt.getRange(zeile, 8).setValue(hinweis);
+      continue;
+    }
+    try {
+      const n = bestellMailSenden_(ss, z, jetzt, z.empfaenger, false);
+      blatt.getRange(zeile, 7, 1, 2).setValues([[jetzt, n + ' Bestellung(en) an ' + z.empfaenger.length + ' Empfänger']]);
+      gesendet++;
+    } catch (err) {
+      blatt.getRange(zeile, 8).setValue('⚠ Fehler beim Senden: ' + err.message + ' (nächster Versuch in 10 Minuten)');
+    }
+    SpreadsheetApp.flush();
+  }
+  return gesendet;
+}
+
+function mailZeileLesen_(blatt, zeile) {
+  const w = blatt.getRange(zeile, 1, 1, KOPF_MAILS.length).getValues()[0];
+  const anzeige = blatt.getRange(zeile, 2).getDisplayValue(); // Uhrzeit so, wie sie in der Zelle steht
+  const z = {
+    versandTag: wochentagAusText_(w[0]),
+    von: wochentagAusText_(w[2]),
+    bis: text_(w[3]) ? wochentagAusText_(w[3]) : wochentagAusText_(w[2]),
+    empfaenger: text_(w[4]).split(/[\s,;]+/).filter((x) => x),
+    aktiv: text_(w[5]).toLowerCase() !== 'nein' && text_(w[0]) !== '',
+    zuletzt: w[6] instanceof Date && !isNaN(w[6].getTime()) ? w[6] : null,
+  };
+  const uhr = /^(\d{1,2})(?:[:.](\d{2}))?/.exec(text_(anzeige));
+  if (uhr && Number(uhr[1]) < 24 && Number(uhr[2] || 0) < 60) { z.stunde = Number(uhr[1]); z.minute = Number(uhr[2] || 0); }
+
+  if (z.versandTag === null) z.fehler = 'Versand-Tag unklar (Mo, Di, Mi, Do, Fr, Sa oder So).';
+  else if (z.stunde === undefined) z.fehler = 'Uhrzeit unklar (z. B. 8:00).';
+  else if (z.von === null || z.bis === null) z.fehler = 'Abholtage „von" / „bis" unklar (Mo, Di, Mi, Do, Fr, Sa oder So).';
+  else if (!z.empfaenger.length) z.fehler = 'Keine Empfänger eingetragen.';
+  else {
+    const falsch = z.empfaenger.filter((x) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
+    if (falsch.length) z.fehler = 'Keine gültige Mail-Adresse: ' + falsch.join(', ');
+  }
+  return z;
+}
+
+function wochentagAusText_(wert) {
+  const t = WOCHENTAGE[text_(wert).slice(0, 2).toLowerCase()];
+  return t === undefined ? null : t;
+}
+
+/**
+ * Zeitraum ab dem Versandtag: der nächste „von"-Tag (heute zählt mit) bis zum nächsten „bis"-Tag danach.
+ * Beispiele: Mo verschickt, Mo–Sa → heute bis Samstag; So verschickt, Mo–Sa → die ganze nächste Woche.
+ */
+function mailZeitraum_(jetzt, von, bis) {
+  const start = new Date(jetzt.getFullYear(), jetzt.getMonth(), jetzt.getDate());
+  start.setDate(start.getDate() + (von - start.getDay() + 7) % 7);
+  const ende = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+  ende.setDate(ende.getDate() + (bis - von + 7) % 7);
+  return { start: start, ende: ende };
+}
+
+/** Baut die Mail und verschickt sie; Ergebnis = Zahl der offenen Bestellungen darin. */
+function bestellMailSenden_(ss, z, jetzt, an, test) {
+  const zr = mailZeitraum_(jetzt, z.von, z.bis);
+  const von = datumText_(zr.start);
+  const bis = datumText_(zr.ende);
+  const liste = bestellungenLesen_(ss)
+    .filter((b) => b.status === 'offen' && b.datum >= von && b.datum <= bis)
+    .sort((a, b) => (a.datum + a.markt + a.kunde).localeCompare(b.datum + b.markt + b.kunde));
+
+  const zeitraum = tagKurz_(zr.start) + (bis !== von ? ' – ' + tagKurz_(zr.ende) : '');
+  const betreff = (test ? '[Test] ' : '') + 'Offene Bestellungen ' + zeitraum + ': ' + (liste.length || 'keine');
+  const stand = Utilities.formatDate(jetzt, Session.getScriptTimeZone(), 'dd.MM. HH:mm');
+
+  const text = [];
+  const html = [
+    '<div style="font-family:Arial,Helvetica,sans-serif;color:#111827;max-width:640px">',
+    '<div style="font-size:22px;font-weight:bold;color:#0B3D66">Offene Bestellungen</div>',
+    '<div style="font-size:15px;color:#3F4856;margin:4px 0 16px">Abholung ' + mailHtml_(tagLang_(zr.start)) +
+      (bis !== von ? ' bis ' + mailHtml_(tagLang_(zr.ende)) : '') + ' · ' + liste.length + ' Bestellung' + (liste.length === 1 ? '' : 'en') + '</div>',
+  ];
+  text.push('Offene Bestellungen – Abholung ' + tagLang_(zr.start) + (bis !== von ? ' bis ' + tagLang_(zr.ende) : ''), '');
+  if (!liste.length) {
+    html.push('<div style="font-size:16px;padding:12px 0">Keine offenen Bestellungen in diesem Zeitraum.</div>');
+    text.push('Keine offenen Bestellungen in diesem Zeitraum.');
+  }
+  let tag = '';
+  liste.forEach((b) => {
+    if (b.datum !== tag) {
+      tag = b.datum;
+      const d = datumAusZelle_(b.datum);
+      const anzahl = liste.filter((x) => x.datum === tag).length;
+      html.push('<div style="font-size:16px;font-weight:bold;color:#0B3D66;border-bottom:2px solid #0B3D66;padding:18px 0 4px;margin-bottom:4px">' +
+        mailHtml_(tagLang_(d)) + ' <span style="font-weight:normal;color:#3F4856;font-size:14px">· ' + anzahl + '</span></div>');
+      text.push('', '== ' + tagLang_(d) + ' ==');
+    }
+    const neben = [b.kunde, b.markt, b.kontakt].filter((x) => x);
+    html.push('<div style="padding:10px 0;border-bottom:1px solid #D5DCE3">' +
+      '<div style="font-size:18px;font-weight:bold;line-height:1.35">' + mailHtml_(b.bestellung).replace(/\n/g, '<br>') + '</div>' +
+      (b.kommentar ? '<div style="font-size:14px;color:#1F2937;margin-top:3px">💬 ' + mailHtml_(b.kommentar).replace(/\n/g, '<br>') + '</div>' : '') +
+      '<div style="font-size:13px;color:#6B7280;margin-top:3px">' + neben.map(mailHtml_).join(' · ') + '</div></div>');
+    text.push('', b.bestellung + (b.kommentar ? '\n  Kommentar: ' + b.kommentar : ''), '  ' + neben.join(' · '));
+  });
+  html.push('<div style="font-size:12px;color:#6B7280;margin-top:20px">Automatisch aus der Tabelle „Fisch-Bestellungen" · Stand ' + stand +
+    ' · nur offene Bestellungen (nicht abgeholt, nicht storniert). Versand und Empfänger stellst du im Blatt „' + BLATT.mails + '" ein.</div></div>');
+  text.push('', '—', 'Automatisch aus der Tabelle „Fisch-Bestellungen" · Stand ' + stand);
+
+  MailApp.sendEmail({ to: an.join(','), subject: betreff, body: text.join('\n'), htmlBody: html.join(''), name: 'Seefisch Bestellungen' });
+  return liste.length;
+}
+
+function tagKurz_(d) { return TAG_KURZ[d.getDay()] + ' ' + Utilities.formatDate(d, Session.getScriptTimeZone(), 'dd.MM.'); }
+function tagLang_(d) { return TAG_LANG[d.getDay()] + ', ' + Utilities.formatDate(d, Session.getScriptTimeZone(), 'dd.MM.'); }
+
+/** Texte aus der Tabelle nie ungeprüft als HTML in die Mail. */
+function mailHtml_(t) {
+  return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** Blatt „Bestell-Mails" anlegen (mit zwei Beispielzeilen ohne Empfänger) und Auswahllisten setzen. */
+function mailsBlattSichern_(ss) {
+  let blatt = ss.getSheetByName(BLATT.mails);
+  const neu = !blatt;
+  if (neu) blatt = ss.insertSheet(BLATT.mails);
+  kopfSichern_(blatt, KOPF_MAILS);
+  if (neu) MAILS_BEISPIEL.forEach((z) => blatt.appendRow(z));
+  blatt.getRange('B2:B').setNumberFormat('@');
+  blatt.getRange('G2:G').setNumberFormat('dd.mm.yyyy hh:mm');
+  const tage = SpreadsheetApp.newDataValidation().requireValueInList(['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'], true).setAllowInvalid(true).build();
+  ['A2:A', 'C2:C', 'D2:D'].forEach((b) => blatt.getRange(b).setDataValidation(tage));
+  blatt.getRange('F2:F').setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(['Ja', 'Nein'], true).build());
+
+  let bereit = 0;
+  for (let zeile = 2; zeile <= blatt.getLastRow(); zeile++) {
+    const z = mailZeileLesen_(blatt, zeile);
+    if (z.aktiv && !z.fehler) bereit++;
+  }
+  return 'Bestell-Mails: ' + (bereit ? bereit + ' Mail(s) eingestellt ✓' : 'noch keine mit Empfänger – im Blatt „' + BLATT.mails + '" eintragen.') +
+    ' (heute noch ' + MailApp.getRemainingDailyQuota() + ' Mails möglich)';
+}
+
 // ================== Protokoll ==================
 
 function protokoll_(ss, id, aktion, mitarbeiter, details, geraet, tablet) {
@@ -852,6 +1033,7 @@ function einrichten() {
 
   if (!text_(e['Admin-PIN'])) meldungen.push('⚠ Noch keine Admin-PIN im Blatt „Einstellungen".');
 
+  meldungen.push(mailsBlattSichern_(ss));
   meldungen.push(ausloeserSichern_());
   const tage = archivTage_(e);
   meldungen.push(tage ? 'Archiv: Bestellungen älter als ' + tage + ' Tage wandern nachts ins Blatt „Archiv".' : 'Archiv: aus.');
@@ -862,7 +1044,7 @@ function einrichten() {
   try { SpreadsheetApp.getUi().alert('Bestell-App – Einrichtung', text, SpreadsheetApp.getUi().ButtonSet.OK); } catch (err) { /* ohne Oberfläche */ }
 }
 
-/** Zeitauslöser anlegen, falls sie fehlen: Kalender jede Minute nachziehen, nachts archivieren. */
+/** Zeitauslöser anlegen, falls sie fehlen: Kalender jede Minute nachziehen, nachts archivieren, Bestell-Mails alle 10 Minuten prüfen. */
 function ausloeserSichern_() {
   const vorhanden = ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction());
   const neu = [];
@@ -873,6 +1055,10 @@ function ausloeserSichern_() {
   if (vorhanden.indexOf('nachtsArchivieren') === -1) {
     ScriptApp.newTrigger('nachtsArchivieren').timeBased().atHour(3).everyDays(1).create();
     neu.push('Archiv nachts');
+  }
+  if (vorhanden.indexOf('bestellMailsPruefen') === -1) {
+    ScriptApp.newTrigger('bestellMailsPruefen').timeBased().everyMinutes(10).create();
+    neu.push('Bestell-Mails alle 10 Minuten');
   }
   return 'Zeitauslöser: ' + (neu.length ? neu.join(', ') + ' neu angelegt ✓' : 'vorhanden ✓');
 }
