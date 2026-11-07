@@ -114,6 +114,8 @@ const SCHRITTE = {
 };
 const sek = (ms) => (ms / 1000).toFixed(1).replace('.', ',') + ' s';
 
+let messwerteOffen = false;
+
 /** Wie lange das Tablet zuletzt auf Google gewartet hat – Grundlage fürs Schnellermachen. */
 function geschwindigkeit(app) {
   const alle = messungen().filter((m) => m.ok);
@@ -133,12 +135,21 @@ function geschwindigkeit(app) {
         'Davon im Google-Skript ' + sek(letzte.server) + (schritte ? ' (' + schritte + ')' : '') +
         ' · Netz und Start bei Google ' + sek(Math.max(0, letzte.gesamt - letzte.server))));
   }).filter(Boolean);
+  if (!zeilen.length) {
+    return abschnitt('Geschwindigkeit',
+      h('p', { class: 'hinweis-text' }, 'Noch keine Messwerte – sie entstehen beim nächsten Laden oder Speichern.'));
+  }
+  // Eingeklappt, damit die Liste die Einstellungen nicht füllt; bleibt offen bis zum Neuladen.
   return abschnitt('Geschwindigkeit',
     h('p', { class: 'hinweis-text' }, 'So lange hat dieses Tablet zuletzt auf die Google-Tabelle gewartet. Die Werte bleiben nur auf diesem Tablet.'),
-    zeilen.length ? zeilen : h('p', null, 'Noch keine Messwerte – sie entstehen beim nächsten Laden oder Speichern.'),
-    zeilen.length > 0 && h('button', {
+    h('button', {
+      type: 'button', class: 'mehr-knopf', 'aria-expanded': messwerteOffen ? 'true' : 'false',
+      onclick: () => { messwerteOffen = !messwerteOffen; app.render(); },
+    }, messwerteOffen ? '▴ Messwerte ausblenden' : '▾ Messwerte anzeigen (' + zeilen.length + ')'),
+    messwerteOffen && zeilen,
+    messwerteOffen && h('button', {
       type: 'button', class: 'knopf breit',
-      onclick: () => { messungenLoeschen(); app.render(); toast('Messwerte gelöscht.'); },
+      onclick: () => { messungenLoeschen(); messwerteOffen = false; app.render(); toast('Messwerte gelöscht.'); },
     }, 'Messwerte löschen'));
 }
 

@@ -102,8 +102,7 @@ export function formularZeichnen(app) {
       abschnittMitarbeiter(app),
       h('div', { id: 'formular-meldung' }, meldungElement(fo)),
       h('button', { type: 'button', class: 'knopf betont breit speichern-knopf', id: 'speichern-knopf', onclick: () => speichern(app) },
-        speichernInhalt(fo)),
-      h('button', { type: 'button', class: 'knopf breit', onclick: () => app.zurueck() }, 'Abbrechen')));
+        speichernInhalt(fo))));
   // Fehler-/OK-Markierungen nach dem Einhängen setzen.
   queueMicrotask(() => PFLICHTFELDER.concat(['kontakt', 'kommentar']).forEach((n) => feldStatus(app, n)));
   return wurzel;
@@ -212,9 +211,11 @@ function terminKnopf(app, t) {
   const fo = app.zustand.formular;
   const gewaehlt = fo.felder.datum === t;
   // Kunden sagen „diese Woche Samstag" / „nächste Woche Samstag" – darum immer der Wochentag
-  // (nicht „Morgen") und ein Fähnchen für diese bzw. nächste Woche.
-  const woche = wochenstart(heuteIso());
-  const marke = wochenstart(t) === woche ? 'diese Woche' : wochenstart(t) === plusTage(woche, 7) ? 'nächste Woche' : null;
+  // (nicht „Morgen") und ein Fähnchen für heute, diese bzw. nächste Woche. „Heute" warnt davor,
+  // versehentlich den heutigen Tag statt denselben Tag nächste Woche zu wählen.
+  const heute = heuteIso();
+  const woche = wochenstart(heute);
+  const marke = t === heute ? 'heute' : wochenstart(t) === woche ? 'diese Woche' : wochenstart(t) === plusTage(woche, 7) ? 'nächste Woche' : null;
   return h('button', {
     type: 'button',
     class: 'auswahl termin' + (gewaehlt ? ' gewaehlt' : ''),
@@ -226,7 +227,7 @@ function terminKnopf(app, t) {
       abschnittNeu(app, 'datum');
     },
   },
-    marke && h('span', { class: 'termin-marke' + (marke === 'diese Woche' ? '' : ' naechste') }, marke),
+    marke && h('span', { class: 'termin-marke' + (marke === 'nächste Woche' ? ' naechste' : '') }, marke),
     h('span', { class: 'auswahl-titel' }, (gewaehlt ? '✓ ' : '') + TAGE_LANG[wochentag(t)]),
     h('small', null, tagMonat(t)));
 }

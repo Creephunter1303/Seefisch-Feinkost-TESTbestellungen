@@ -20,7 +20,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Aufruf oben in `test.js`) – nach jeder Backend-Änderung laufen lassen und erweitern.
 - Backend-Tempo: Tablets/Konfiguration/Einstellungen im CacheService (10 min, `onEdit` leert bei
   Hand-Änderung); Antwort ohne erneutes Lesen der Zeile; Suche per TextFinder. Jede Antwort enthält
-  `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit".
+  `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit" (eingeklappt, „Messwerte anzeigen").
   Archiv (Blatt „Archiv", Einstellung „Archivieren nach Tagen", Standard „Nein", mind. 14) nachts.
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an
@@ -72,8 +72,9 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   `sf_erledigte_einklappen`, Standard AN, pro Tablet, ohne PIN). AN → eine Zeile `.eingeklappt`
   „● 1 abgeholt ● 1 storniert anzeigen", Aufklappen pro Markt+Tag bis Neuladen/Tageswechsel.
   In der Suche immer ausgeklappt. Unterseiten (Formular, Detail, Bestätigung) noch im alten Zettel-Stil.
-- Formular, Abholtag: immer Wochentag (nicht „Morgen"), Fähnchen „DIESE WOCHE" (blau) bzw.
-  „NÄCHSTE WOCHE" (hellblau) – nur diese beiden; Woche = Kalenderwoche Mo–So.
+- Formular, Abholtag: immer Wochentag (nicht „Morgen"), Fähnchen „HEUTE" bzw. „DIESE WOCHE" (blau)
+  oder „NÄCHSTE WOCHE" (hellblau) – nur diese drei; Woche = Kalenderwoche Mo–So.
+  Unten nur „Bestellung speichern" (groß, 3-px-Rahmen) – kein zweites Abbrechen, das steht oben links.
   „Weitere Termine anzeigen" / „Andere Märkte anzeigen" lassen sich wieder einklappen („Weniger …");
   eingeklappt bleibt ein schon gewählter Termin/Markt sichtbar.
   Diese „mehr/weniger"-Knöpfe (`.mehr-knopf`) dezent (heller gestrichelt, grauer Text).
