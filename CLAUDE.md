@@ -25,13 +25,17 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an
   das eigene Konto. Keine Mail-Adressen ins Repo (Beispielzeilen ohne Empfänger).
-- Sondertermine: Blatt „Sondertermine" (Markt, Fällt aus am, Findet statt am, Notiz) → Backend hängt an jeden
-  Markt `ausfall`/`zusatz` (JJJJ-MM-TT, ab heute); überall `findetStatt()` (`logik.js`) bzw. `marktFindetStatt_`
+- Sondertermine: Blatt „Sondertermine" (Markt, Fällt aus am, Findet statt am, Notiz, Fahrzeug) → Backend hängt an jeden
+  Markt `ausfall`/`zusatz` (JJJJ-MM-TT, ab heute) und `fahrzeugAm` (Tag → Fahrzeug, wenn anders als üblich; Ansichten
+  und Markt-Kopf nutzen `fahrzeugAm()`); überall `findetStatt()` (`logik.js`) bzw. `marktFindetStatt_`
   statt `tage.includes`. Sicherheitsnetz im Formular: „Abweichendes Datum eintragen …" (nur bei aufgeklappten
   Terminen, Di–Sa) sendet `abweichend: true` – nur damit nimmt das Backend einen Tag außerhalb der Markttage an.
   Sondertermin-Kachel dezent gelb (`.auswahl.termin.sonder`). Das abweichende Datum gilt sofort bei „change" (kein Übernehmen).
   Rot auf Wunsch von Max: Termin-Kachel „ABWEICHEND", Band im Kopf (`.abweichend-band`), Rückfrage vor dem Speichern
-  (`.abweichend-frage`). Nichts wird in der Tabelle markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
+  (`.abweichend-frage`). Nach dem Speichern schreibt das Backend den Tag als Zeile ins Blatt „Sondertermine"
+  (Fahrzeug = Standard-Ansicht des Tablets, Feld `fahrzeug`; Firmen-Tablet: leer = üblich) und schickt `konfig` +
+  `sondertermin: true` mit. Ausfalltage bleiben im Formular als gesperrte Kachel „fällt aus" sichtbar.
+  An der Bestellung selbst wird nichts markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
 - Veröffentlichung: GitHub Pages per Actions (`.github/workflows/pages.yml`, Ordner `app/`).

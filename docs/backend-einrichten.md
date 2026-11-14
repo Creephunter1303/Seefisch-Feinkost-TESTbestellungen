@@ -118,10 +118,12 @@ Weihnachten), trägst du im Blatt **„Sondertermine"** ein – eine Zeile pro A
 | **Fällt aus am** | Datum, an dem der Markt **nicht** stattfindet, z. B. `26.12.2026`. Leer lassen, wenn nichts ausfällt. |
 | **Findet statt am** | Datum, an dem der Markt **ausnahmsweise** stattfindet, z. B. `23.12.2026`. Leer lassen, wenn es nur ein Ausfall ist. |
 | **Notiz** | Nur für dich, z. B. „Weihnachten vorgezogen". |
+| **Fahrzeug** | Nur wenn an dem Sondertermin ein **anderes Fahrzeug** fährt als üblich: aus der Liste wählen. Leer = wie üblich. Gilt für „Findet statt am". |
 
 - **Verlegt:** beide Datumsspalten ausfüllen. **Nur Ausfall:** nur „Fällt aus am". **Zusatzmarkt:** nur „Findet statt am".
-- Im Formular der App verschwindet der Ausfalltag aus den Abholtagen, der neue Tag erscheint mit dem Vermerk
-  **„Sondertermin"**. Auf der Startseite steht der Markt am neuen Tag.
+- Im Formular der App ist der Ausfalltag bei den Abholtagen grau und gesperrt („fällt aus"), der neue Tag erscheint
+  als hellgelbe Kachel mit dem Vermerk **„Sondertermin"**. Auf der Startseite steht der Markt am neuen Tag – bei dem
+  Fahrzeug, das du eingetragen hast.
 - Die Tablets übernehmen eine Änderung beim nächsten Aktualisieren (spätestens nach ca. 10 Minuten).
 - Bestellungen, die schon für einen Ausfalltag eingetragen sind, bleiben stehen und tragen in der App den roten
   Hinweis **„⚠ abweichender Markttag"** – bitte mit dem Kunden klären und über „Bearbeiten" verlegen.
@@ -132,6 +134,11 @@ Weihnachten), trägst du im Blatt **„Sondertermine"** ein – eine Zeile pro A
 **Wenn die Liste einmal nicht gepflegt ist:** Im Formular unter „Weitere Termine anzeigen" gibt es den Knopf
 **„Abweichendes Datum eintragen …"**. Damit lässt sich jeder Tag von Dienstag bis Samstag wählen. Die App zeigt dann
 oben ein rotes Band „Bestellung für abweichenden Markttag" und fragt beim Speichern noch einmal nach.
+
+Nach dem Speichern **trägt das Tablet den Tag selbst als Sondertermin ein**: neue Zeile mit Markt, Datum, dem Fahrzeug,
+auf das das Tablet eingestellt ist, und der Notiz „vom Tablet … eingetragen". Ab dann bieten alle Tablets den Tag
+als Sondertermin an. War es ein Versehen: Zeile löschen (die Bestellung trägt danach wieder den roten Hinweis
+„⚠ abweichender Markttag"). Stimmt das Fahrzeug nicht: in der Zeile ändern.
 
 ## Wenn ich später neuen Code schicke
 

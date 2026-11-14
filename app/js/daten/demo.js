@@ -7,10 +7,12 @@ import { DEMO_KONFIG, beispielBestellungen } from './beispieldaten.js';
 import { lesen, schreiben, loeschen } from '../speicher.js';
 import { heuteIso, plusTage, wochenstart } from '../datum.js';
 import { bestellungPruefen } from '../pruefung.js';
+import { findetStatt } from '../logik.js';
 
 const DATEN = 'demo_daten';
 const DATEN_VERSION = 3; // erhöhen, wenn sich Märkte/Fahrzeuge der Beispieldaten ändern
 const EINSTELLUNGEN = 'demo_einstellungen';
+const SONDER = 'demo_sondertermine';
 const DEMO_PIN = '1234';
 
 export function demoEinstellungen() {
@@ -19,7 +21,7 @@ export function demoEinstellungen() {
 
 export function demoEinstellungenSpeichern(e) { schreiben(EINSTELLUNGEN, e); }
 
-export function demoDatenZuruecksetzen() { loeschen(DATEN); }
+export function demoDatenZuruecksetzen() { loeschen(DATEN); loeschen(SONDER); }
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 
@@ -27,10 +29,26 @@ const kopie = (x) => JSON.parse(JSON.stringify(x));
 function demoKonfig() {
   const k = kopie(DEMO_KONFIG);
   const montag = plusTage(wochenstart(heuteIso()), 7);
-  k.maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; });
+  k.maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; m.fahrzeugAm = {}; });
   const m = k.maerkte.find((x) => x.name === 'Hildesheim');
   if (m) { m.ausfall.push(plusTage(montag, 5)); m.zusatz.push(plusTage(montag, 4)); }
+  // Vom „Tablet" eingetragene Sondertermine (abweichendes Datum) – wie die Zeilen im Blatt „Sondertermine".
+  for (const s of lesen(SONDER, [])) {
+    const markt = k.maerkte.find((x) => x.name === s.markt);
+    if (!markt || s.tag < heuteIso()) continue;
+    if (!markt.zusatz.includes(s.tag)) markt.zusatz.push(s.tag);
+    if (s.fahrzeug && s.fahrzeug !== markt.fahrzeug) markt.fahrzeugAm[s.tag] = s.fahrzeug;
+  }
   return k;
+}
+
+/** Wie das Backend: abweichender Markttag wird Sondertermin, die Antwort bringt die neue Konfiguration mit. */
+function demoSondertermin(f, antwort) {
+  const m = demoKonfig().maerkte.find((x) => x.name === f.markt);
+  if (!f.abweichend || !m || findetStatt(m, f.datum)) return antwort;
+  const fahrzeug = DEMO_KONFIG.fahrzeuge.includes(f.fahrzeug) ? f.fahrzeug : '';
+  schreiben(SONDER, lesen(SONDER, []).concat([{ markt: f.markt, tag: f.datum, fahrzeug }]));
+  return { ...antwort, konfig: demoKonfig(), sondertermin: true };
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -101,7 +119,7 @@ export class DemoDaten {
     };
     d.bestellungen.push(b);
     schreiben(DATEN, d);
-    return { bestellung: kopie(b) };
+    return demoSondertermin(f, { bestellung: kopie(b) });
   }
 
   async aendern(f) {
@@ -122,7 +140,7 @@ export class DemoDaten {
       geaendertAm: new Date().toISOString(),
     });
     schreiben(DATEN, d);
-    return { bestellung: kopie(b) };
+    return demoSondertermin(f, { bestellung: kopie(b) });
   }
 
   async stornieren({ id, mitarbeiter }) {

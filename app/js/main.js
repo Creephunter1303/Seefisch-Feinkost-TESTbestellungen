@@ -1,7 +1,7 @@
 // Steuerzentrale: Zustand, Navigation (inkl. Android-Zurück-Taste), Aktualisierung, Aktionen.
 
 import { lesen, schreiben, loeschen, dauerhaftAnfordern, geraeteId } from './speicher.js';
-import { heuteIso, heuteSimulieren, uhrzeit } from './datum.js';
+import { heuteIso, heuteSimulieren, uhrzeit, datumKurz } from './datum.js';
 import { datenquelleErstellen, einrichtungAusLink, neuVerbunden } from './daten/index.js';
 import { demoEinstellungen } from './daten/demo.js';
 import { mitZeitlimit, Verbindungsfehler, Zugangsfehler } from './daten/fehler.js';
@@ -348,8 +348,16 @@ async function senden(versprechen) {
   }
 }
 
+/** Abweichender Markttag gespeichert: Der Server hat ihn als Sondertermin eingetragen und schickt die neue Konfiguration mit. */
+function sondertermin(r) {
+  if (!r || !r.sondertermin) return;
+  if (r.konfig) zustand.konfig = r.konfig;
+  toast(datumKurz(r.bestellung.datum) + ' ist jetzt als Sondertermin für ' + r.bestellung.markt + ' eingetragen.', { dauer: 6000 });
+}
+
 app.speichernNeu = async function (daten) {
   const r = await senden(dq.neu(daten));
+  sondertermin(r);
   einpflegen(r.bestellung);
   warnungZeigen(r);
   return r.bestellung;
@@ -357,6 +365,7 @@ app.speichernNeu = async function (daten) {
 
 app.speichernAenderung = async function (daten) {
   const r = await senden(dq.aendern(daten));
+  sondertermin(r);
   einpflegen(r.bestellung);
   warnungZeigen(r);
   return r.bestellung;

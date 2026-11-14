@@ -4,7 +4,7 @@
 import { h, toast, vibrieren } from '../ui.js';
 import { lesen, schreiben, loeschen, geraeteId } from '../speicher.js';
 import { heuteIso, plusTage, VORLAUF_TAGE, TAGE_LANG, wochentag, wochenstart, tagMonat, datumKurz, datumVoll, uhrzeit } from '../datum.js';
-import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug, findetStatt, istSondertermin } from '../logik.js';
+import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug, findetStatt, istSondertermin, faelltAus } from '../logik.js';
 import { bestellungPruefen, MAX_LAENGE } from '../pruefung.js';
 import { Verbindungsfehler } from '../daten/fehler.js';
 import { demoStreifen, unterKopf, namensGitter } from '../komponenten.js';
@@ -129,6 +129,12 @@ function abschnittMarkt(app) {
   const fo = z.formular;
   const k = z.konfig;
   const eigeneNamen = z.ansicht.typ === 'alle' ? [] : marktnamenDerAnsicht(k, z.ansicht);
+  // Märkte, die das Fahrzeug nur an einem Sondertermin anfährt, zählen auch zu den eigenen.
+  if (z.ansicht.typ === 'fahrzeug') {
+    k.maerkte.forEach((m) => {
+      if (!eigeneNamen.includes(m.name) && Object.values(m.fahrzeugAm || {}).includes(z.ansicht.wert)) eigeneNamen.push(m.name);
+    });
+  }
   const eigene = k.maerkte.filter((m) => eigeneNamen.includes(m.name));
   const rest = k.maerkte.filter((m) => !eigeneNamen.includes(m.name));
   const zeigeRest = !eigene.length || fo.weitereMaerkte;
@@ -192,6 +198,9 @@ function abschnittDatum(app) {
   } else {
     const heute = heuteIso();
     const alle = termine(m, heute, plusTage(heute, VORLAUF_TAGE));
+    // Ausfalltage bleiben sichtbar (gesperrt, „fällt aus") – sonst fragt man sich, wo der Samstag geblieben ist.
+    (m.ausfall || []).forEach((t) => { if (t >= heute && faelltAus(m, t) && !alle.includes(t)) alle.push(t); });
+    alle.sort();
     // Beim Bearbeiten: bisherigen Termin anbieten, auch wenn er außerhalb des Zeitfensters liegt.
     // Ebenso ein von Hand eingetragenes abweichendes Datum – an seiner Stelle in der Reihenfolge.
     if (fo.felder.datum && !alle.includes(fo.felder.datum)) { alle.push(fo.felder.datum); alle.sort(); }
@@ -238,6 +247,12 @@ function terminKnopf(app, t) {
   const m = marktFinden(app.zustand.konfig, fo.felder.markt);
   // Von Hand eingetragener Tag außerhalb der Markttage: rot, damit er nicht für einen normalen Termin gehalten wird.
   const abweichend = gewaehlt && !!m && !findetStatt(m, t);
+  if (!abweichend && m && faelltAus(m, t)) {
+    return h('button', { type: 'button', class: 'auswahl termin faellt-aus', disabled: true },
+      h('span', { class: 'auswahl-titel' }, TAGE_LANG[wochentag(t)]),
+      h('small', null, tagMonat(t)),
+      h('small', { class: 'aus' }, 'fällt aus'));
+  }
   // Kunden sagen „diese Woche Samstag" / „nächste Woche Samstag" – darum immer der Wochentag
   // (nicht „Morgen") und ein Fähnchen für heute, diese bzw. nächste Woche. „Heute" warnt davor,
   // versehentlich den heutigen Tag statt denselben Tag nächste Woche zu wählen.
@@ -510,7 +525,9 @@ async function speichern(app) {
   speichernKnopfAktualisieren(fo);
   meldungAktualisieren(app);
 
-  const daten = { ...fo.felder, tablet: app.tabletName(), geraet: geraeteId() };
+  // Fahrzeug, auf das dieses Tablet eingestellt ist: Das Backend trägt es beim abweichenden Markttag als Sondertermin ein.
+  const fahrzeug = z.standard && z.standard.typ === 'fahrzeug' ? z.standard.wert : '';
+  const daten = { ...fo.felder, tablet: app.tabletName(), geraet: geraeteId(), fahrzeug };
   try {
     if (fo.modus === 'neu') {
       const b = await app.speichernNeu(daten);

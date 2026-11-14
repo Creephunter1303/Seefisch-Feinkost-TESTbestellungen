@@ -64,12 +64,12 @@ export class AppsScriptDaten {
 
   async neu(felder) {
     const r = await this._senden('neu', felder);
-    return { bestellung: r.bestellung, warnung: r.warnung };
+    return { bestellung: r.bestellung, warnung: r.warnung, konfig: r.konfig, sondertermin: r.sondertermin };
   }
 
   async aendern(felder) {
     const r = await this._senden('aendern', felder);
-    return { bestellung: r.bestellung, warnung: r.warnung };
+    return { bestellung: r.bestellung, warnung: r.warnung, konfig: r.konfig, sondertermin: r.sondertermin };
   }
 
   async stornieren({ id, mitarbeiter }) {

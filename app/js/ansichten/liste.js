@@ -415,7 +415,7 @@ function marktGruppen(app, amTag, maerkte, { klein = false, einklappen = app.erl
   return namen.flatMap((name) => {
     const vomMarkt = zettelSortieren(amTag.filter((b) => b.markt === name));
     return [
-      marktKopf(app, name, { klein }),
+      marktKopf(app, name, { klein, tag: amTag[0].datum }),
       // Markt ohne Bestellungen: nur der Kopf – darunter steht dann einfach nichts.
       vomMarkt.length > 0 && raster(app, vomMarkt, einklappen ? vomMarkt[0].datum + '|' + name : null),
     ].filter(Boolean);
@@ -428,7 +428,7 @@ function tagBauen(app, liste) {
   const amTag = liste.filter((b) => b.datum === tag);
   const maerkte = maerkteAmTag(z.konfig, z.ansicht, tag);
   if (!amTag.length) {
-    return [...maerkte.map((m) => marktKopf(app, m.name)), leerTag(app, liste, tag, maerkte, wocheOhneMarkt(app, tag))];
+    return [...maerkte.map((m) => marktKopf(app, m.name, { tag })), leerTag(app, liste, tag, maerkte, wocheOhneMarkt(app, tag))];
   }
   return marktGruppen(app, amTag, maerkte);
 }

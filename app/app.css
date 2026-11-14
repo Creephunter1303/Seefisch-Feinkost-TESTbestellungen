@@ -638,6 +638,10 @@ textarea.eingabe { min-height: 120px; resize: vertical; line-height: 1.3; }
 .termin-marke { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--blau); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
 .termin-marke.naechste { background: var(--blau-auswahl); color: var(--blau); box-shadow: inset 0 0 0 1.5px var(--blau-auswahl-rand); }
 .termin-marke.rot { background: var(--rot-punkt); color: #fff; }
+/* Ausfalltag laut Blatt „Sondertermine": sichtbar, aber gesperrt */
+.auswahl.termin.faellt-aus { opacity: 1; background: var(--tag-normal); box-shadow: inset 0 0 0 1.5px var(--kopf-linie); color: var(--text-3); cursor: default; }
+.auswahl.termin.faellt-aus .auswahl-titel { text-decoration: line-through; }
+.auswahl.termin.faellt-aus small.aus { color: var(--rot-text); font-weight: 700; }
 /* Sondertermin aus der Tabelle: Kachel dezent gelb (Wunsch Max), gewählt wieder blau wie alle anderen */
 .auswahl.termin.sonder:not(.gewaehlt) { background: #FFF8E1; box-shadow: inset 0 0 0 1.5px #E6CF8A; }
 .auswahl small.sonder { color: var(--hinweis-text); font-weight: 700; }

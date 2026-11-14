@@ -3,7 +3,7 @@
 import { h } from './ui.js';
 import { icon } from './icons.js';
 import { uhrzeit, iso, echtHeuteIso, tagMonat, datumKurz } from './datum.js';
-import { marktFinden, istAbweichend } from './logik.js';
+import { marktFinden, istAbweichend, fahrzeugAm } from './logik.js';
 
 export function demoStreifen() {
   return h('div', { class: 'demo-streifen' }, 'PROTOTYP · Beispieldaten, nur auf diesem Tablet');
@@ -27,18 +27,19 @@ export function unterKopf(app, titel, { zurueckText = 'Zurück' } = {}) {
  * Fahrzeug zu einem Markt anzeigen? In „Alle Märkte" immer, sonst nur wenn es nicht das
  * eigene Fahrzeug des Tablets ist (Firmen-Tablet: immer).
  */
-export function fremdesFahrzeug(app, marktName) {
+export function fremdesFahrzeug(app, marktName, tag = null) {
   const z = app.zustand;
   const m = marktFinden(z.konfig, marktName);
   if (!m) return null;
-  if (z.ansicht && z.ansicht.typ === 'alle') return m.fahrzeug;
+  const fahrzeug = fahrzeugAm(m, tag); // an einem Sondertermin evtl. ein anderes als üblich
+  if (z.ansicht && z.ansicht.typ === 'alle') return fahrzeug;
   const eigenes = z.standard && z.standard.typ === 'fahrzeug' ? z.standard.wert : null;
-  return m.fahrzeug !== eigenes ? m.fahrzeug : null;
+  return fahrzeug !== eigenes ? fahrzeug : null;
 }
 
 /** Markt-Überschrift (F6 v3): Ort-Symbol, Name in Großbuchstaben, ggf. dezent das Fahrzeug. Kein Zähler. */
-export function marktKopf(app, name, { klein = false } = {}) {
-  const fz = fremdesFahrzeug(app, name);
+export function marktKopf(app, name, { klein = false, tag = null } = {}) {
+  const fz = fremdesFahrzeug(app, name, tag);
   return h('div', { class: 'markt-v3' + (klein ? ' klein' : '') },
     h('div', { class: 'markt-name' },
       icon('ort', { groesse: 20, strich: 2.2 }),

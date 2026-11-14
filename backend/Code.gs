@@ -63,7 +63,8 @@ const CACHE_SEKUNDEN = 600;
 const KOPF_MAILS = ['Versand-Tag', 'Uhrzeit', 'Abholtage von', 'bis', 'Empfänger (mit Komma getrennt)', 'Aktiv', 'Zuletzt gesendet', 'Ergebnis'];
 const MAILS_BEISPIEL = [['Mo', '8:00', 'Mo', 'Sa', '', 'Ja'], ['Mi', '8:00', 'Do', 'Sa', '', 'Ja']];
 // Blatt „Sondertermine": Markt fällt aus, wird verlegt (beide Spalten) oder findet zusätzlich statt.
-const KOPF_SONDER = ['Markt', 'Fällt aus am', 'Findet statt am', 'Notiz'];
+// Fahrzeug steht hinter der Notiz, weil das Blatt zuerst ohne diese Spalte ausgeliefert wurde.
+const KOPF_SONDER = ['Markt', 'Fällt aus am', 'Findet statt am', 'Notiz', 'Fahrzeug (leer = wie üblich)'];
 const TAG_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const TAG_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
@@ -205,7 +206,7 @@ function neu_(ss, tablet, a) {
 
   protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
-  return { ok: true, bestellung: zeileZuBestellung_(neu) };
+  return sonderAntwort_(ss, { ok: true, bestellung: zeileZuBestellung_(neu) }, p, a, tablet, konfig);
 }
 
 function aendern_(ss, tablet, a) {
@@ -238,7 +239,7 @@ function aendern_(ss, tablet, a) {
 
   protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
-  return { ok: true, bestellung: zeileZuBestellung_(werte) };
+  return sonderAntwort_(ss, { ok: true, bestellung: zeileZuBestellung_(werte) }, p, a, tablet, konfig);
 }
 
 function stornieren_(ss, tablet, a) {
@@ -404,7 +405,7 @@ function konfigLesen_(ss) {
   if (!mitarbeiter.length || !maerkte.length) {
     return { fehler: 'Konfiguration unvollständig: Bitte im Blatt „Konfiguration" Mitarbeiter und Märkte eintragen.' };
   }
-  sonderEintragen_(maerkte, sonderLesen_(ss, maerkte).eintraege);
+  sonderEintragen_(maerkte, sonderLesen_(ss, maerkte, fahrzeuge).eintraege);
   return { mitarbeiter: mitarbeiter, maerkte: maerkte, fahrzeuge: fahrzeuge };
 }
 
@@ -417,25 +418,31 @@ function marktFindetStatt_(m, datum) {
   return m.tage.indexOf(datum.getDay()) !== -1 && (m.ausfall || []).indexOf(t) === -1;
 }
 
-/** Hängt an jeden Markt `ausfall` und `zusatz` (Tage als JJJJ-MM-TT, nur ab heute). */
+/**
+ * Hängt an jeden Markt `ausfall` und `zusatz` (Tage als JJJJ-MM-TT, nur ab heute) und `fahrzeugAm`
+ * (Tag → Fahrzeug, nur wenn an dem Sondertermin ein anderes Fahrzeug fährt als üblich).
+ */
 function sonderEintragen_(maerkte, eintraege) {
   const heute = heuteText_();
-  maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; });
+  maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; m.fahrzeugAm = {}; });
   eintraege.forEach((e) => {
     const m = maerkte.filter((x) => x.name === e.markt)[0];
     if (e.ausfall && e.ausfall >= heute && m.ausfall.indexOf(e.ausfall) === -1) m.ausfall.push(e.ausfall);
-    if (e.zusatz && e.zusatz >= heute && m.zusatz.indexOf(e.zusatz) === -1) m.zusatz.push(e.zusatz);
+    if (e.zusatz && e.zusatz >= heute) {
+      if (m.zusatz.indexOf(e.zusatz) === -1) m.zusatz.push(e.zusatz);
+      if (e.fahrzeug && e.fahrzeug !== m.fahrzeug) m.fahrzeugAm[e.zusatz] = e.fahrzeug;
+    }
   });
   maerkte.forEach((m) => { m.ausfall.sort(); m.zusatz.sort(); });
 }
 
 /** Liest das Blatt „Sondertermine": brauchbare Zeilen als Einträge, alles andere als Warnung (für „Einrichten / prüfen"). */
-function sonderLesen_(ss, maerkte) {
+function sonderLesen_(ss, maerkte, fahrzeuge) {
   const ergebnis = { eintraege: [], warnungen: [] };
   const blatt = ss.getSheetByName(BLATT.sonder);
   if (!blatt || blatt.getLastRow() < 2) return ergebnis;
   const namen = maerkte.map((m) => m.name);
-  const werte = blatt.getRange(2, 1, blatt.getLastRow() - 1, 3).getValues();
+  const werte = blatt.getRange(2, 1, blatt.getLastRow() - 1, KOPF_SONDER.length).getValues();
   werte.forEach((z, i) => {
     const markt = text_(z[0]);
     const leer = (w) => w === '' || w === null || w === undefined;
@@ -446,7 +453,12 @@ function sonderLesen_(ss, maerkte) {
     const zu = leer(z[2]) ? null : sonderDatum_(z[2]);
     if ((!leer(z[1]) && !aus) || (!leer(z[2]) && !zu)) { ergebnis.warnungen.push(zeile + ': Datum nicht lesbar (bitte als 23.12.2026 eintragen).'); return; }
     if (!aus && !zu) { ergebnis.warnungen.push(zeile + ': kein Datum eingetragen.'); return; }
-    ergebnis.eintraege.push({ markt: markt, ausfall: aus ? datumText_(aus) : '', zusatz: zu ? datumText_(zu) : '' });
+    let fahrzeug = text_(z[4]);
+    if (fahrzeug && fahrzeuge.indexOf(fahrzeug) === -1) {
+      ergebnis.warnungen.push(zeile + ': Fahrzeug „' + fahrzeug + '" steht nicht im Blatt „' + BLATT.konfig + '" – es gilt das übliche Fahrzeug.');
+      fahrzeug = '';
+    }
+    ergebnis.eintraege.push({ markt: markt, ausfall: aus ? datumText_(aus) : '', zusatz: zu ? datumText_(zu) : '', fahrzeug: fahrzeug });
   });
   return ergebnis;
 }
@@ -462,6 +474,30 @@ function sonderDatum_(roh) {
   return datum.getDate() === Number(t[1]) && datum.getMonth() === Number(t[2]) - 1 ? datum : null;
 }
 
+/**
+ * Bestellung für einen Tag außerhalb der Markttage (am Tablet ausdrücklich bestätigt): Der Tag wird als
+ * Sondertermin ins Blatt geschrieben – mit dem Fahrzeug, auf das das Tablet eingestellt ist. So pflegt sich die
+ * Liste selbst, und alle Tablets bieten den Tag danach an. Die Antwort bringt die neue Konfiguration gleich mit.
+ */
+function sonderAntwort_(ss, antwort, p, a, tablet, konfig) {
+  if (!p.abweichend) return antwort;
+  try {
+    const fahrzeug = konfig.fahrzeuge.indexOf(text_(a.fahrzeug)) !== -1 ? text_(a.fahrzeug) : '';
+    let blatt = ss.getSheetByName(BLATT.sonder);
+    if (!blatt) blatt = ss.insertSheet(BLATT.sonder);
+    kopfSichern_(blatt, KOPF_SONDER);
+    const notiz = 'vom Tablet „' + tablet.name + '" eingetragen (' + p.mitarbeiter + ', ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd.MM.yyyy') + ')';
+    blatt.appendRow([p.markt, '', p.datum, notiz, fahrzeug]);
+    zwischenspeicherLeeren_();
+    antwort.konfig = konfigLaden_(ss);
+    antwort.sondertermin = true;
+    messen_('sondertermin');
+  } catch (err) {
+    Logger.log('Sondertermin konnte nicht eingetragen werden: ' + err.message);
+  }
+  return antwort;
+}
+
 /** Blatt „Sondertermine" anlegen, Auswahlliste der Märkte und Datumsformat setzen, Einträge prüfen. */
 function sonderBlattSichern_(ss, konfig) {
   let blatt = ss.getSheetByName(BLATT.sonder);
@@ -474,7 +510,10 @@ function sonderBlattSichern_(ss, konfig) {
   blatt.getRange('B2:C').setDataValidation(SpreadsheetApp.newDataValidation()
     .requireDate().setAllowInvalid(true).setHelpText('Datum, z. B. 23.12.2026').build());
 
-  const s = sonderLesen_(ss, konfig.maerkte);
+  blatt.getRange('E2:E').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInRange(konfigBlatt.getRange('E2:E'), true).setAllowInvalid(true).build());
+
+  const s = sonderLesen_(ss, konfig.maerkte, konfig.fahrzeuge);
   const heute = heuteText_();
   const kommend = s.eintraege.filter((e) => (e.ausfall && e.ausfall >= heute) || (e.zusatz && e.zusatz >= heute)).length;
   return ['Sondertermine: ' + (kommend ? kommend + ' kommende(r) Eintrag/Einträge ✓' : 'keine kommenden – Ausnahmen im Blatt „' + BLATT.sonder + '" eintragen (Markt fällt aus / findet an anderem Tag statt).')]

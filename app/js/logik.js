@@ -55,10 +55,26 @@ export function istAbweichend(konfig, b) {
   return !!m && !!b.datum && !findetStatt(m, b.datum);
 }
 
+/** Regulärer Markttag, der laut Blatt „Sondertermine" ausfällt (und nicht doch als Zusatztermin eingetragen ist). */
+export function faelltAus(markt, tag) {
+  return markt.tage.includes(wochentag(tag)) && (markt.ausfall || []).includes(tag) && !(markt.zusatz || []).includes(tag);
+}
+
+/** Fahrzeug des Markts an diesem Tag: an einem Sondertermin kann ein anderes fahren als üblich. */
+export function fahrzeugAm(markt, tag) {
+  return (tag && markt.fahrzeugAm && markt.fahrzeugAm[tag]) || markt.fahrzeug;
+}
+
+/** Gehört der Markt an diesem Tag zur Ansicht? (Fahrzeug-Ansicht: je nach Tag, siehe fahrzeugAm) */
+function inAnsicht(markt, a, tag) {
+  if (!a || a.typ === 'alle') return true;
+  if (a.typ === 'fahrzeug') return fahrzeugAm(markt, tag) === a.wert;
+  return markt.name === a.wert;
+}
+
 /** Märkte der Ansicht, die an diesem Tag stattfinden. */
 export function maerkteAmTag(konfig, a, tag) {
-  const namen = new Set(marktnamenDerAnsicht(konfig, a));
-  return konfig.maerkte.filter((m) => namen.has(m.name) && findetStatt(m, tag));
+  return konfig.maerkte.filter((m) => inAnsicht(m, a, tag) && findetStatt(m, tag));
 }
 
 /** Alle Markttage eines Markts zwischen zwei Tagen (jeweils einschließlich). */
@@ -118,8 +134,10 @@ export function mitSonntag(konfig) {
 
 export function fuerAnsicht(liste, konfig, a) {
   if (!a || a.typ === 'alle') return liste;
-  const namen = new Set(marktnamenDerAnsicht(konfig, a));
-  return liste.filter((b) => namen.has(b.markt));
+  return liste.filter((b) => {
+    const m = marktFinden(konfig, b.markt);
+    return !!m && inAnsicht(m, a, b.datum);
+  });
 }
 
 export function istErledigt(b) {

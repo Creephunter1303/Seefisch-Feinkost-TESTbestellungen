@@ -30,7 +30,7 @@ export function detailZeichnen(app) {
     app.istDemo && demoStreifen(),
     unterKopf(app, 'Bestellung'),
     h('div', { class: 'inhalt schmal' },
-      h('div', { class: 'detail-markt' }, marktKopf(app, b.markt)),
+      h('div', { class: 'detail-markt' }, marktKopf(app, b.markt, { tag: b.datum })),
       zettelDetail(app, b),
       abweichendHinweis(app, b),
       h('div', { class: 'karte detail-info' },
