@@ -124,7 +124,7 @@ Weihnachten), trägst du im Blatt **„Sondertermine"** ein – eine Zeile pro A
 - Im Formular der App ist der Ausfalltag bei den Abholtagen grau und gesperrt („fällt aus"), der neue Tag erscheint
   als hellgelbe Kachel mit dem Vermerk **„Sondertermin"**. Auf der Startseite steht der Markt am neuen Tag – bei dem
   Fahrzeug, das du eingetragen hast.
-- Die Tablets übernehmen eine Änderung beim nächsten Aktualisieren (spätestens nach ca. 10 Minuten).
+- Die Tablets übernehmen eine Änderung beim nächsten Aktualisieren – auch wenn du Zeilen löschst. (Sollte ein gelöschter Termin doch noch auftauchen: einmal **Bestell-App → Einrichten / prüfen** ausführen.)
 - Bestellungen, die schon für einen Ausfalltag eingetragen sind, bleiben stehen und tragen in der App den roten
   Hinweis **„⚠ abweichender Markttag"** – bitte mit dem Kunden klären und über „Bearbeiten" verlegen.
 - Vergangene Zeilen stören nicht, du kannst sie stehen lassen oder löschen.

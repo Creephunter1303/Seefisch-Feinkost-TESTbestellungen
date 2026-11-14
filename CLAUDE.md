@@ -18,7 +18,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
 - Test ohne Google: `python3 werkzeuge/test_backend.py` (bildet die Schnittstelle nach, Port 8766).
   Logik von `Code.gs` selbst: `werkzeuge/backend_test/` (nachgebaute Google-Dienste, läuft mit macOS-`jsc`,
   Aufruf oben in `test.js`) – nach jeder Backend-Änderung laufen lassen und erweitern.
-- Backend-Tempo: Tablets/Konfiguration/Einstellungen im CacheService (10 min, `onEdit` leert bei
+- Backend-Tempo: Tablets/Konfiguration/Einstellungen im CacheService (10 min, `onEdit` und der Auslöser `beiAenderung` – „Bei Änderung", nötig für gelöschte Zeilen – leeren bei
   Hand-Änderung); Antwort ohne erneutes Lesen der Zeile; Suche per TextFinder. Jede Antwort enthält
   `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit" (eingeklappt, „Messwerte anzeigen").
   Archiv (Blatt „Archiv", Einstellung „Archivieren nach Tagen", Standard „Nein", mind. 14) nachts.

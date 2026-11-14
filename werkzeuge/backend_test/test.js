@@ -15,9 +15,9 @@ SHEETS['Bestellungen'] = new FakeSheet('Bestellungen', [KOPF_BESTELLUNGEN.slice(
 
 einrichten();
 ok(SHEETS['Bestellungen'].d[0][20] === 'Kalender-Abgleich', 'Einrichten ergänzt Spalte U „Kalender-Abgleich"');
-ok(TRIGGERS.join() === 'kalenderNachziehen,nachtsArchivieren,bestellMailsPruefen', 'Einrichten legt alle drei Zeitauslöser an');
+ok(TRIGGERS.join() === 'kalenderNachziehen,nachtsArchivieren,bestellMailsPruefen,beiAenderung', 'Einrichten legt alle vier Auslöser an');
 einrichten();
-ok(TRIGGERS.length === 3, 'Zweites Einrichten legt keine doppelten Auslöser an');
+ok(TRIGGERS.length === 4, 'Zweites Einrichten legt keine doppelten Auslöser an');
 ok(SHEETS['Einstellungen'].d.some((z) => z[0] === 'Archivieren nach Tagen' && z[1] === 'Nein'), 'Einstellung „Archivieren nach Tagen" = Nein angelegt');
 
 let r = post({ aktion: 'laden' });
@@ -237,6 +237,14 @@ einrichten();
 const meld = LOG.join('\n');
 ok(/Sondertermine: 6 kommende/.test(meld) && /Gibtsnicht/.test(meld) && /Zeile 5: Datum nicht lesbar/.test(meld) && /Quatschwagen/.test(meld), 'Einrichten meldet Anzahl und fehlerhafte Zeilen – ' + (/Sondertermine: [^\n]*/.exec(meld) || [''])[0]);
 ok(st.d[0][4] === KOPF_SONDER[4], 'Spalte „Fahrzeug" wird im Blatt ergänzt');
-st.d.length = 1; zwischenspeicherLeeren_();
+// Zeilen gelöscht: Google meldet das nicht an onEdit – erst der Auslöser „Bei Änderung" räumt auf.
+r = post({ aktion: 'laden' });
+ok(r.konfig.maerkte.some((m) => m.zusatz.length), 'Vor dem Löschen: Sondertermine in der Konfiguration');
+st.d.length = 1;
+r = post({ aktion: 'laden' });
+ok(r.konfig.maerkte.some((m) => m.zusatz.length), 'Zeilen gelöscht, ohne Auslöser: Zwischenspeicher liefert noch den alten Stand (erwartet)');
+beiAenderung();
+r = post({ aktion: 'laden' });
+ok(r.konfig.maerkte.every((m) => !m.zusatz.length && !m.ausfall.length), 'Nach „Bei Änderung": gelöschte Sondertermine sind sofort weg');
 
 print(FEHLER ? FEHLER + ' FEHLER' : 'ALLES OK');

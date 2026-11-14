@@ -56,7 +56,7 @@ const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 
 // Spalte „Kalender-Abgleich": Termine trägt ein Zeitauslöser jede Minute nach (spart Wartezeit beim Speichern).
 const KALENDER_WARTET = 'wartet';
 const KALENDER_MAX_VERSUCHE = 5;
-// Tablets, Konfiguration und Einstellungen kurz zwischenspeichern; Änderungen von Hand leeren den Speicher sofort (onEdit).
+// Tablets, Konfiguration und Einstellungen kurz zwischenspeichern; Änderungen von Hand leeren den Speicher sofort (onEdit, beiAenderung).
 const CACHE_GRUNDDATEN = 'grunddaten';
 const CACHE_SEKUNDEN = 600;
 // Blatt „Bestell-Mails": pro Zeile eine Mail mit den offenen Bestellungen, z. B. montags 8:00 für Mo–Sa.
@@ -86,6 +86,15 @@ function onEdit(e) {
     const name = e && e.range ? e.range.getSheet().getName() : '';
     if ([BLATT.tablets, BLATT.konfig, BLATT.einstellungen, BLATT.sonder].indexOf(name) !== -1) zwischenspeicherLeeren_();
   } catch (err) { /* unwichtig – der Zwischenspeicher läuft ohnehin nach 10 Minuten ab */ }
+}
+
+/**
+ * Auslöser „Bei Änderung" (legt „Einrichten / prüfen" an): Zeilen löschen oder einfügen meldet Google NICHT an
+ * onEdit – ohne diesen Auslöser blieben z. B. gelöschte Sondertermine oder ein gelöschtes Tablet bis zu
+ * 10 Minuten gültig. Änderungen durch das Skript selbst lösen ihn nicht aus.
+ */
+function beiAenderung() {
+  try { zwischenspeicherLeeren_(); } catch (err) { /* läuft ohnehin nach 10 Minuten ab */ }
 }
 
 // ================== Web-Schnittstelle ==================
@@ -1155,7 +1164,7 @@ function einrichten() {
 
   meldungen.push(sonderBlattSichern_(ss, k));
   meldungen.push(mailsBlattSichern_(ss));
-  meldungen.push(ausloeserSichern_());
+  meldungen.push(ausloeserSichern_(ss));
   const tage = archivTage_(e);
   meldungen.push(tage ? 'Archiv: Bestellungen älter als ' + tage + ' Tage wandern nachts ins Blatt „Archiv".' : 'Archiv: aus.');
   zwischenspeicherLeeren_();
@@ -1165,8 +1174,8 @@ function einrichten() {
   try { SpreadsheetApp.getUi().alert('Bestell-App – Einrichtung', text, SpreadsheetApp.getUi().ButtonSet.OK); } catch (err) { /* ohne Oberfläche */ }
 }
 
-/** Zeitauslöser anlegen, falls sie fehlen: Kalender jede Minute nachziehen, nachts archivieren, Bestell-Mails alle 10 Minuten prüfen. */
-function ausloeserSichern_() {
+/** Auslöser anlegen, falls sie fehlen: Kalender jede Minute nachziehen, nachts archivieren, Bestell-Mails alle 10 Minuten prüfen, Zwischenspeicher bei jeder Hand-Änderung leeren. */
+function ausloeserSichern_(ss) {
   const vorhanden = ScriptApp.getProjectTriggers().map((t) => t.getHandlerFunction());
   const neu = [];
   if (vorhanden.indexOf('kalenderNachziehen') === -1) {
@@ -1180,6 +1189,10 @@ function ausloeserSichern_() {
   if (vorhanden.indexOf('bestellMailsPruefen') === -1) {
     ScriptApp.newTrigger('bestellMailsPruefen').timeBased().everyMinutes(10).create();
     neu.push('Bestell-Mails alle 10 Minuten');
+  }
+  if (vorhanden.indexOf('beiAenderung') === -1) {
+    ScriptApp.newTrigger('beiAenderung').forSpreadsheet(ss).onChange().create();
+    neu.push('Änderungen von Hand (auch gelöschte Zeilen) gelten sofort');
   }
   return 'Zeitauslöser: ' + (neu.length ? neu.join(', ') + ' neu angelegt ✓' : 'vorhanden ✓');
 }

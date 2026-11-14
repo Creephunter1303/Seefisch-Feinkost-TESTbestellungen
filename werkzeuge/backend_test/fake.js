@@ -80,4 +80,4 @@ var ContentService = { createTextOutput(t) { return { text: t, setMimeType() { r
 var Logger = { log(x) { LOG.push(x); } };
 var TRIGGERS = [];
 var ScriptApp = { getProjectTriggers() { return TRIGGERS.map((n) => ({ getHandlerFunction() { return n; } })); },
-  newTrigger(n) { const b = { timeBased() { return b; }, everyMinutes() { return b; }, atHour() { return b; }, everyDays() { return b; }, create() { TRIGGERS.push(n); } }; return b; } };
+  newTrigger(n) { const b = { timeBased() { return b; }, everyMinutes() { return b; }, atHour() { return b; }, everyDays() { return b; }, forSpreadsheet() { return b; }, onChange() { return b; }, create() { TRIGGERS.push(n); } }; return b; } };
