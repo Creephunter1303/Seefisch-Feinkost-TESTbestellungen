@@ -35,18 +35,37 @@ export function marktnamenDerAnsicht(konfig, a) {
   return konfig.maerkte.some((m) => m.name === a.wert) ? [a.wert] : [];
 }
 
+/**
+ * Findet der Markt an diesem Tag statt? Normal entscheidet der Wochentag; das Blatt „Sondertermine"
+ * liefert Ausnahmen: `ausfall` (fällt aus) und `zusatz` (findet zusätzlich statt) als Tage JJJJ-MM-TT.
+ */
+export function findetStatt(markt, tag) {
+  if ((markt.zusatz || []).includes(tag)) return true;
+  return markt.tage.includes(wochentag(tag)) && !(markt.ausfall || []).includes(tag);
+}
+
+/** Termin, der nur wegen eines Eintrags im Blatt „Sondertermine" stattfindet. */
+export function istSondertermin(markt, tag) {
+  return (markt.zusatz || []).includes(tag) && !markt.tage.includes(wochentag(tag));
+}
+
+/** Bestellung an einem Tag, an dem ihr Markt nicht stattfindet (von Hand so eingetragen oder Markt fällt aus). */
+export function istAbweichend(konfig, b) {
+  const m = marktFinden(konfig, b.markt);
+  return !!m && !!b.datum && !findetStatt(m, b.datum);
+}
+
 /** Märkte der Ansicht, die an diesem Tag stattfinden. */
 export function maerkteAmTag(konfig, a, tag) {
   const namen = new Set(marktnamenDerAnsicht(konfig, a));
-  const wt = wochentag(tag);
-  return konfig.maerkte.filter((m) => namen.has(m.name) && m.tage.includes(wt));
+  return konfig.maerkte.filter((m) => namen.has(m.name) && findetStatt(m, tag));
 }
 
 /** Alle Markttage eines Markts zwischen zwei Tagen (jeweils einschließlich). */
 export function termine(markt, von, bis) {
   const liste = [];
   for (let t = von; t <= bis; t = plusTage(t, 1)) {
-    if (markt.tage.includes(wochentag(t))) liste.push(t);
+    if (findetStatt(markt, t)) liste.push(t);
   }
   return liste;
 }

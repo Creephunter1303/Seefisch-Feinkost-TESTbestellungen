@@ -5,7 +5,7 @@
 import { Verbindungsfehler, Serverfehler } from './fehler.js';
 import { DEMO_KONFIG, beispielBestellungen } from './beispieldaten.js';
 import { lesen, schreiben, loeschen } from '../speicher.js';
-import { heuteIso } from '../datum.js';
+import { heuteIso, plusTage, wochenstart } from '../datum.js';
 import { bestellungPruefen } from '../pruefung.js';
 
 const DATEN = 'demo_daten';
@@ -22,6 +22,16 @@ export function demoEinstellungenSpeichern(e) { schreiben(EINSTELLUNGEN, e); }
 export function demoDatenZuruecksetzen() { loeschen(DATEN); }
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
+
+/** Beispiel-Konfiguration mit einem Sondertermin: Hildesheim ist nächste Woche von Samstag auf Freitag vorgezogen. */
+function demoKonfig() {
+  const k = kopie(DEMO_KONFIG);
+  const montag = plusTage(wochenstart(heuteIso()), 7);
+  k.maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; });
+  const m = k.maerkte.find((x) => x.name === 'Hildesheim');
+  if (m) { m.ausfall.push(plusTage(montag, 5)); m.zusatz.push(plusTage(montag, 4)); }
+  return k;
+}
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class DemoDaten {
@@ -62,7 +72,7 @@ export class DemoDaten {
     await this._netz();
     const heute = heuteIso();
     const d = this._daten();
-    return { konfig: kopie(DEMO_KONFIG), bestellungen: kopie(d.bestellungen.filter((b) => b.datum >= heute)) };
+    return { konfig: demoKonfig(), bestellungen: kopie(d.bestellungen.filter((b) => b.datum >= heute)) };
   }
 
   async neu(f) {
@@ -70,7 +80,7 @@ export class DemoDaten {
     const d = this._daten();
     const vorhanden = d.bestellungen.find((b) => b.id === f.id);
     if (vorhanden) return { bestellung: kopie(vorhanden) }; // schon angekommen (erneutes Senden)
-    const fehler = bestellungPruefen(f, DEMO_KONFIG, { heute: heuteIso() });
+    const fehler = bestellungPruefen(f, demoKonfig(), { heute: heuteIso() });
     if (Object.keys(fehler).length) throw new Serverfehler(Object.values(fehler)[0]);
     const b = {
       id: f.id,
@@ -99,7 +109,7 @@ export class DemoDaten {
     const d = this._daten();
     const b = this._finden(d, f.id);
     if (b.status === 'storniert') throw new Serverfehler('Diese Bestellung ist storniert und kann nicht mehr geändert werden.');
-    const fehler = bestellungPruefen(f, DEMO_KONFIG, { heute: heuteIso(), bearbeiten: true });
+    const fehler = bestellungPruefen(f, demoKonfig(), { heute: heuteIso(), bearbeiten: true });
     if (Object.keys(fehler).length) throw new Serverfehler(Object.values(fehler)[0]);
     Object.assign(b, {
       markt: f.markt,

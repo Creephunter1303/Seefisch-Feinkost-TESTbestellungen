@@ -51,7 +51,7 @@ var SS = {
   getId() { return 'TEST-ID'; }, getRangeByName() { return {}; }, setNamedRange() {},
 };
 var FLUSHES = 0;
-function FakeRegel() { const r = { requireValueInList() { return r; }, setAllowInvalid() { return r; }, build() { return {}; } }; return r; }
+function FakeRegel() { const r = { requireValueInList() { return r; }, requireValueInRange() { return r; }, requireDate() { return r; }, setHelpText() { return r; }, setAllowInvalid() { return r; }, build() { return {}; } }; return r; }
 var SpreadsheetApp = { getActiveSpreadsheet() { return SS; }, openById() { return SS; }, flush() { FLUSHES++; }, newDataValidation: FakeRegel,
   getUi() { return { alert(a, b) { LOG.push('ALERT ' + a + ' ' + (b || '')); }, ButtonSet: { OK: 1 }, createMenu() { return { addItem() { return this; }, addToUi() {} }; } }; } };
 var CACHE = {};

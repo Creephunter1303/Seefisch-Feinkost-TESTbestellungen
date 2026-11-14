@@ -3,7 +3,7 @@
 
 import { h, toast } from '../ui.js';
 import { icon } from '../icons.js';
-import { demoStreifen, marktKopf, zettel, kontaktText } from '../komponenten.js';
+import { demoStreifen, marktKopf, zettel, kontaktText, abweichendHinweis } from '../komponenten.js';
 import { datumVoll, datumKurz } from '../datum.js';
 import { formularNeuStarten } from './formular.js';
 
@@ -20,6 +20,7 @@ export function bestaetigungZeichnen(app) {
         'Bestellung gespeichert'),
       h('div', { class: 'detail-markt' }, marktKopf(app, b.markt)),
       z,
+      abweichendHinweis(app, b),
       h('div', { class: 'karte detail-info' },
         zeile('Abholung', datumVoll(b.datum)),
         zeile('Kontakt', b.kontakt && kontaktText(b.kontakt)),

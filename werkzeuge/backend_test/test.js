@@ -185,4 +185,47 @@ mb.d[2][5] = 'Ja'; mb.d[2][4] = 'a@example.org, kaputt';
 bestellMailsVersenden_(SS, um(plus(W, 14), 9));
 ok(MAILS.length === 3 && /kaputt/.test(mb.d[2][7]), 'Ungültige Adresse: keine Mail, Hinweis nennt sie');
 
+// ---------- Sondertermine ----------
+const st = SHEETS['Sondertermine'];
+SHEETS['Konfiguration'].d = [['Mitarbeiter', '', 'Markt', 'Tage', 'Fahrzeug'], ['Test-Anna', '', 'Celle', 'Mi, Sa', 'Seico'], ['Test-Ben', '', 'Uetze', 'Do', 'Borco']];
+ok(st && st.d[0].join() === KOPF_SONDER.join(), 'Einrichten legt das Blatt „Sondertermine" mit Kopfzeile an');
+const doAus = tagMit(4, 8);                       // Uetze (Do) fällt aus …
+const miStatt = plus(doAus, -1);                  // … und findet am Mittwoch davor statt
+const frFrei = plus(doAus, 1);                    // Freitag: weder Markttag noch Sondertermin
+st.appendRow(['Uetze', doAus, miStatt, 'vorgezogen']);
+st.appendRow(['Celle', '', iso(plus(doAus, 8)), 'Zusatzmarkt (Text-Datum)']);
+st.appendRow(['Gibtsnicht', doAus, '', '']);
+st.appendRow(['Uetze', 'Quatsch', '', '']);
+onEdit({ range: { getSheet() { return st; } } });
+ok(!CACHE.grunddaten, 'Änderung im Blatt „Sondertermine" leert den Zwischenspeicher');
+r = post({ aktion: 'laden' });
+const uetze = r.konfig.maerkte.filter((m) => m.name === 'Uetze')[0];
+const celle = r.konfig.maerkte.filter((m) => m.name === 'Celle')[0];
+ok(uetze.ausfall.join() === iso(doAus) && uetze.zusatz.join() === iso(miStatt), 'Laden: Uetze mit Ausfall und Ersatztag');
+ok(celle.zusatz.join() === iso(plus(doAus, 8)) && celle.ausfall.length === 0, 'Laden: Zusatztermin aus Text-Datum');
+const best = (id, markt, tag, mehr) => post(Object.assign({ aktion: 'neu', id: id, mitarbeiter: 'Test-Anna', markt: markt, datum: iso(tag), kunde: 'Sonder', bestellung: '1 Aal' }, mehr || {}));
+r = best('B-SONDER01', 'Uetze', doAus);
+ok(!r.ok && /Markttagen/.test(r.fehler), 'Ausfalltag wird abgelehnt');
+r = best('B-SONDER02', 'Uetze', miStatt);
+ok(r.ok && r.bestellung.datum === iso(miStatt), 'Ersatztag wird angenommen');
+r = best('B-SONDER03', 'Uetze', frFrei);
+ok(!r.ok && /Abweichendes Datum/.test(r.fehler), 'Fremder Tag ohne Bestätigung: abgelehnt, Hinweis auf „Abweichendes Datum"');
+r = best('B-SONDER03', 'Uetze', frFrei, { abweichend: true });
+ok(r.ok && r.bestellung.datum === iso(frFrei), 'Fremder Tag mit Bestätigung: gespeichert');
+const prot = SHEETS['Protokoll'].d;
+ok(/abweichender Markttag/.test(prot[prot.length - 1][4]) && !/abweichend/.test(prot[prot.length - 2][4]), 'Protokoll vermerkt nur den abweichenden Markttag');
+r = post({ aktion: 'aendern', id: 'B-SONDER03', mitarbeiter: 'Test-Ben', markt: 'Uetze', datum: iso(frFrei), kunde: 'Sonder', bestellung: '2 Aale' });
+ok(!r.ok, 'Ändern an fremdem Tag ohne Bestätigung: abgelehnt');
+r = post({ aktion: 'aendern', id: 'B-SONDER03', mitarbeiter: 'Test-Ben', markt: 'Uetze', datum: iso(frFrei), kunde: 'Sonder', bestellung: '2 Aale', abweichend: true });
+ok(r.ok && r.bestellung.bestellung === '2 Aale', 'Ändern an fremdem Tag mit Bestätigung: gespeichert');
+r = best('B-SONDER04', 'Uetze', miStatt, { abweichend: true });
+ok(r.ok && !/abweichend/.test(prot[prot.length - 1][4]), 'Bestätigung an echtem Markttag: kein Vermerk');
+const d1 = sonderDatum_('23.12.2026'); const d2 = sonderDatum_('3.1.27');
+ok(d1 && iso(d1) === '2026-12-23' && d2 && iso(d2) === '2027-01-03' && sonderDatum_('31.02.2026') === null, 'Datum als Text wird gelesen, unmögliches abgelehnt');
+LOG.length = 0;
+einrichten();
+const meld = LOG.join('\n');
+ok(/Sondertermine: 2 kommende/.test(meld) && /Gibtsnicht/.test(meld) && /Zeile 5: Datum nicht lesbar/.test(meld), 'Einrichten meldet Anzahl und fehlerhafte Zeilen');
+st.d.length = 1; zwischenspeicherLeeren_();
+
 print(FEHLER ? FEHLER + ' FEHLER' : 'ALLES OK');

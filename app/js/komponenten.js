@@ -2,8 +2,8 @@
 
 import { h } from './ui.js';
 import { icon } from './icons.js';
-import { uhrzeit, iso, echtHeuteIso, tagMonat } from './datum.js';
-import { marktFinden } from './logik.js';
+import { uhrzeit, iso, echtHeuteIso, tagMonat, datumKurz } from './datum.js';
+import { marktFinden, istAbweichend } from './logik.js';
 
 export function demoStreifen() {
   return h('div', { class: 'demo-streifen' }, 'PROTOTYP · Beispieldaten, nur auf diesem Tablet');
@@ -168,8 +168,16 @@ export function zettelSchlicht(app, b) {
           kontakt && h('span', { class: 'kontakt-icon', title: 'Kontakt hinterlegt', 'aria-label': 'Kontakt hinterlegt', role: 'img' },
             icon(kontakt.includes('@') ? 'brief' : 'telefon', { groesse: 18 }))),
         b.kommentar && h('span', { class: 'hinweis' }, icon('sprechblase', { groesse: 18, strich: 2.2 }), b.kommentar),
+        istAbweichend(app.zustand.konfig, b) && h('span', { class: 'abweichend' }, '⚠ abweichender Markttag'),
         b.wartet && h('span', { class: 'wartet' }, '⏳ wird gesendet')),
       hakenKnopf(app, b)));
+}
+
+/** Roter Hinweis für Detail und Bestätigung: Abholtag ist kein Markttag des Markts. */
+export function abweichendHinweis(app, b) {
+  if (b.status !== 'offen' || !istAbweichend(app.zustand.konfig, b)) return null;
+  return h('div', { class: 'meldung fehler abweichend-hinweis' },
+    '⚠ Abweichender Markttag: ' + datumKurz(b.datum) + ' ist kein regulärer Markttag von ' + b.markt + '.');
 }
 
 /** „Abgeholt?" auf dem schlichten Zettel – zwei Tipps wie „Als abgeholt markieren". */

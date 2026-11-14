@@ -637,6 +637,23 @@ textarea.eingabe { min-height: 120px; resize: vertical; line-height: 1.3; }
 .auswahl.termin { position: relative; }
 .termin-marke { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 6px; background: var(--blau); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: .06em; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
 .termin-marke.naechste { background: var(--blau-auswahl); color: var(--blau); box-shadow: inset 0 0 0 1.5px var(--blau-auswahl-rand); }
+.termin-marke.rot { background: var(--rot-punkt); color: #fff; }
+.auswahl small.sonder { color: var(--blau); font-weight: 700; }
+/* Abweichender Markttag (von Hand eingetragen): Rot auf Wunsch von Max – Tag, Band im Kopf, Rückfrage beim Speichern */
+.auswahl.termin.abweichend.gewaehlt { background: var(--rot-flaeche); color: var(--rot-text); box-shadow: inset 0 0 0 2.5px var(--rot-punkt); }
+.auswahl.termin.abweichend.gewaehlt small { color: var(--rot-text); }
+.abweichend-eingabe { margin-top: 10px; padding: 14px; border-radius: var(--radius-button); background: var(--rot-flaeche); box-shadow: inset 0 0 0 2px var(--rot-rand); }
+.abweichend-titel { display: block; font-size: 19px; font-weight: 700; color: var(--rot-text); }
+.abweichend-text { margin: 4px 0 0; font-size: 17px; color: var(--text-2); }
+.abweichend-zeile { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.abweichend-zeile .eingabe { flex: 1 1 200px; width: auto; min-height: var(--tipp-min); }
+.kopf.unter.mit-band { flex-wrap: wrap; row-gap: 10px; padding-bottom: 0; }
+.abweichend-band { flex: none; width: calc(100% + 2 * var(--abstand-rand)); margin: 0 calc(-1 * var(--abstand-rand)); padding: 10px var(--abstand-rand); background: var(--rot-punkt); color: #fff; font-size: 17px; font-weight: 700; line-height: 1.25; }
+.abweichend-frage { margin: 0 0 16px; padding: 18px; border-radius: var(--radius-zettel); background: var(--rot-flaeche); box-shadow: inset 0 0 0 2px var(--rot-rand); }
+.abweichend-frage .abweichend-text { margin: 0; font-size: 18px; }
+.speichern-knopf[hidden] { display: none; }
+.zettel-s .abweichend { font-size: 16px; font-weight: 700; color: var(--rot-text); }
+.meldung.abweichend-hinweis { margin: 14px 0 0; }
 .auswahl-gitter.dezent .auswahl.gewaehlt { background: var(--blau-aktiv); color: var(--blau); box-shadow: inset 0 0 0 2px var(--blau-aktiv-rand); }
 
 /* Einziger Knopf unten im Formular (Abbrechen nur oben links) – größer und kräftiger umrandet */

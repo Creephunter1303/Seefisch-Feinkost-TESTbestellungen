@@ -25,6 +25,13 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an
   das eigene Konto. Keine Mail-Adressen ins Repo (Beispielzeilen ohne Empfänger).
+- Sondertermine: Blatt „Sondertermine" (Markt, Fällt aus am, Findet statt am, Notiz) → Backend hängt an jeden
+  Markt `ausfall`/`zusatz` (JJJJ-MM-TT, ab heute); überall `findetStatt()` (`logik.js`) bzw. `marktFindetStatt_`
+  statt `tage.includes`. Sicherheitsnetz im Formular: „Abweichendes Datum eintragen …" (nur bei aufgeklappten
+  Terminen, Di–Sa) sendet `abweichend: true` – nur damit nimmt das Backend einen Tag außerhalb der Markttage an.
+  Rot auf Wunsch von Max: Termin-Kachel „ABWEICHEND", Band im Kopf (`.abweichend-band`), Rückfrage vor dem Speichern
+  (`.abweichend-frage`). Nichts wird in der Tabelle markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
+  aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
 - Veröffentlichung: GitHub Pages per Actions (`.github/workflows/pages.yml`, Ordner `app/`).
   **Repo ist öffentlich** → keine echten Mitarbeiternamen, keine Tabellen-ID, keine Schlüssel ins Repo.

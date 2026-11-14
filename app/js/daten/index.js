@@ -8,7 +8,8 @@
 //   statusSetzen({ id, status, zeit })        → { bestellung, warnung? }   status: 'abgeholt' | 'offen'
 //   pinPruefen(pin)                           → true | false
 //
-// konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug }], mitarbeiter: [...] }
+// konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug, ausfall: ['JJJJ-MM-TT'], zusatz: [...] }], mitarbeiter: [...] }
+//   ausfall/zusatz = Sondertermine (können bei älterem Backend fehlen); neu/aendern: `abweichend: true` erlaubt einen Tag außerhalb der Markttage.
 // Fehler: Verbindungsfehler (nichts gespeichert, erneut versuchen; Unterart Zugangsfehler = Tablet
 // gesperrt) oder Serverfehler (abgelehnt). Neu-Anlage ist idempotent (gleiche Bestell-ID).
 

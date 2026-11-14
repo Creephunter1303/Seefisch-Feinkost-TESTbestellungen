@@ -19,6 +19,7 @@ const BLATT = {
   tablets: 'Tablets',
   archiv: 'Archiv',
   mails: 'Bestell-Mails',
+  sonder: 'Sondertermine',
 };
 
 // Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–U neu.
@@ -61,6 +62,8 @@ const CACHE_SEKUNDEN = 600;
 // Blatt „Bestell-Mails": pro Zeile eine Mail mit den offenen Bestellungen, z. B. montags 8:00 für Mo–Sa.
 const KOPF_MAILS = ['Versand-Tag', 'Uhrzeit', 'Abholtage von', 'bis', 'Empfänger (mit Komma getrennt)', 'Aktiv', 'Zuletzt gesendet', 'Ergebnis'];
 const MAILS_BEISPIEL = [['Mo', '8:00', 'Mo', 'Sa', '', 'Ja'], ['Mi', '8:00', 'Do', 'Sa', '', 'Ja']];
+// Blatt „Sondertermine": Markt fällt aus, wird verlegt (beide Spalten) oder findet zusätzlich statt.
+const KOPF_SONDER = ['Markt', 'Fällt aus am', 'Findet statt am', 'Notiz'];
 const TAG_KURZ = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 const TAG_LANG = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
 
@@ -76,11 +79,11 @@ function onOpen() {
     .addToUi();
 }
 
-/** Einfacher Auslöser: Wer Tablets, Konfiguration oder Einstellungen von Hand ändert, leert den Zwischenspeicher. */
+/** Einfacher Auslöser: Wer Tablets, Konfiguration, Einstellungen oder Sondertermine von Hand ändert, leert den Zwischenspeicher. */
 function onEdit(e) {
   try {
     const name = e && e.range ? e.range.getSheet().getName() : '';
-    if ([BLATT.tablets, BLATT.konfig, BLATT.einstellungen].indexOf(name) !== -1) zwischenspeicherLeeren_();
+    if ([BLATT.tablets, BLATT.konfig, BLATT.einstellungen, BLATT.sonder].indexOf(name) !== -1) zwischenspeicherLeeren_();
   } catch (err) { /* unwichtig – der Zwischenspeicher läuft ohnehin nach 10 Minuten ab */ }
 }
 
@@ -200,7 +203,7 @@ function neu_(ss, tablet, a) {
   }
   messen_('schreiben');
 
-  protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum), a.geraet, tablet.name);
+  protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
   return { ok: true, bestellung: zeileZuBestellung_(neu) };
 }
@@ -233,7 +236,7 @@ function aendern_(ss, tablet, a) {
   }
   messen_('schreiben');
 
-  protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum), a.geraet, tablet.name);
+  protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
   return { ok: true, bestellung: zeileZuBestellung_(werte) };
 }
@@ -346,7 +349,11 @@ function felderPruefen_(f, konfig) {
   if (!teile) throw abgelehnt_('Ungültiges Datum.');
   const datum = new Date(Number(teile[1]), Number(teile[2]) - 1, Number(teile[3]));
   if (datum.getDate() !== Number(teile[3])) throw abgelehnt_('Ungültiges Datum.');
-  if (m.tage.indexOf(datum.getDay()) === -1) throw abgelehnt_('Das Datum passt nicht zu den Markttagen von „' + markt + '".');
+  // Kein Markttag (auch nicht laut Blatt „Sondertermine"): nur mit ausdrücklicher Bestätigung aus der App.
+  const abweichend = !marktFindetStatt_(m, datum);
+  if (abweichend && f.abweichend !== true) {
+    throw abgelehnt_('Das Datum passt nicht zu den Markttagen von „' + markt + '". Findet der Markt ausnahmsweise an dem Tag statt, im Formular „Abweichendes Datum eintragen" nutzen.');
+  }
   const heute = new Date();
   heute.setHours(0, 0, 0, 0);
   if (datum < heute) throw abgelehnt_('Das Datum liegt in der Vergangenheit.');
@@ -359,7 +366,7 @@ function felderPruefen_(f, konfig) {
     if (werte[k].length > MAX_LAENGE[k]) throw abgelehnt_('„' + k + '" ist zu lang (höchstens ' + MAX_LAENGE[k] + ' Zeichen).');
   });
 
-  return { mitarbeiter: mitarbeiter, markt: markt, datum: datum, kunde: kunde, bestellung: bestellung, kontakt: kontakt, kommentar: kommentar };
+  return { mitarbeiter: mitarbeiter, markt: markt, datum: datum, kunde: kunde, bestellung: bestellung, kontakt: kontakt, kommentar: kommentar, abweichend: abweichend };
 }
 
 // ================== Lesen ==================
@@ -397,7 +404,81 @@ function konfigLesen_(ss) {
   if (!mitarbeiter.length || !maerkte.length) {
     return { fehler: 'Konfiguration unvollständig: Bitte im Blatt „Konfiguration" Mitarbeiter und Märkte eintragen.' };
   }
+  sonderEintragen_(maerkte, sonderLesen_(ss, maerkte).eintraege);
   return { mitarbeiter: mitarbeiter, maerkte: maerkte, fahrzeuge: fahrzeuge };
+}
+
+// ================== Sondertermine (Markt fällt aus / verlegt / zusätzlich) ==================
+
+/** Findet der Markt an diesem Tag statt? Zusatztermin schlägt Ausfall, sonst gilt der Wochentag. */
+function marktFindetStatt_(m, datum) {
+  const t = datumText_(datum);
+  if ((m.zusatz || []).indexOf(t) !== -1) return true;
+  return m.tage.indexOf(datum.getDay()) !== -1 && (m.ausfall || []).indexOf(t) === -1;
+}
+
+/** Hängt an jeden Markt `ausfall` und `zusatz` (Tage als JJJJ-MM-TT, nur ab heute). */
+function sonderEintragen_(maerkte, eintraege) {
+  const heute = heuteText_();
+  maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; });
+  eintraege.forEach((e) => {
+    const m = maerkte.filter((x) => x.name === e.markt)[0];
+    if (e.ausfall && e.ausfall >= heute && m.ausfall.indexOf(e.ausfall) === -1) m.ausfall.push(e.ausfall);
+    if (e.zusatz && e.zusatz >= heute && m.zusatz.indexOf(e.zusatz) === -1) m.zusatz.push(e.zusatz);
+  });
+  maerkte.forEach((m) => { m.ausfall.sort(); m.zusatz.sort(); });
+}
+
+/** Liest das Blatt „Sondertermine": brauchbare Zeilen als Einträge, alles andere als Warnung (für „Einrichten / prüfen"). */
+function sonderLesen_(ss, maerkte) {
+  const ergebnis = { eintraege: [], warnungen: [] };
+  const blatt = ss.getSheetByName(BLATT.sonder);
+  if (!blatt || blatt.getLastRow() < 2) return ergebnis;
+  const namen = maerkte.map((m) => m.name);
+  const werte = blatt.getRange(2, 1, blatt.getLastRow() - 1, 3).getValues();
+  werte.forEach((z, i) => {
+    const markt = text_(z[0]);
+    const leer = (w) => w === '' || w === null || w === undefined;
+    if (!markt && leer(z[1]) && leer(z[2])) return;
+    const zeile = 'Zeile ' + (i + 2);
+    if (namen.indexOf(markt) === -1) { ergebnis.warnungen.push(zeile + ': Markt „' + markt + '" steht nicht im Blatt „' + BLATT.konfig + '".'); return; }
+    const aus = leer(z[1]) ? null : sonderDatum_(z[1]);
+    const zu = leer(z[2]) ? null : sonderDatum_(z[2]);
+    if ((!leer(z[1]) && !aus) || (!leer(z[2]) && !zu)) { ergebnis.warnungen.push(zeile + ': Datum nicht lesbar (bitte als 23.12.2026 eintragen).'); return; }
+    if (!aus && !zu) { ergebnis.warnungen.push(zeile + ': kein Datum eingetragen.'); return; }
+    ergebnis.eintraege.push({ markt: markt, ausfall: aus ? datumText_(aus) : '', zusatz: zu ? datumText_(zu) : '' });
+  });
+  return ergebnis;
+}
+
+/** Datum aus einer Zelle: echtes Datum, „2026-12-23" oder Text „23.12.2026" / „23.12.26". */
+function sonderDatum_(roh) {
+  const d = datumAusZelle_(roh);
+  if (d) return d;
+  const t = /^(\d{1,2})\.(\d{1,2})\.(\d{2}|\d{4})$/.exec(text_(roh));
+  if (!t) return null;
+  const jahr = Number(t[3]) < 100 ? 2000 + Number(t[3]) : Number(t[3]);
+  const datum = new Date(jahr, Number(t[2]) - 1, Number(t[1]));
+  return datum.getDate() === Number(t[1]) && datum.getMonth() === Number(t[2]) - 1 ? datum : null;
+}
+
+/** Blatt „Sondertermine" anlegen, Auswahlliste der Märkte und Datumsformat setzen, Einträge prüfen. */
+function sonderBlattSichern_(ss, konfig) {
+  let blatt = ss.getSheetByName(BLATT.sonder);
+  if (!blatt) blatt = ss.insertSheet(BLATT.sonder);
+  kopfSichern_(blatt, KOPF_SONDER);
+  blatt.getRange('B2:C').setNumberFormat('ddd dd.mm.yyyy');
+  const konfigBlatt = ss.getSheetByName(BLATT.konfig);
+  blatt.getRange('A2:A').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInRange(konfigBlatt.getRange('C2:C'), true).setAllowInvalid(true).build());
+  blatt.getRange('B2:C').setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireDate().setAllowInvalid(true).setHelpText('Datum, z. B. 23.12.2026').build());
+
+  const s = sonderLesen_(ss, konfig.maerkte);
+  const heute = heuteText_();
+  const kommend = s.eintraege.filter((e) => (e.ausfall && e.ausfall >= heute) || (e.zusatz && e.zusatz >= heute)).length;
+  return ['Sondertermine: ' + (kommend ? kommend + ' kommende(r) Eintrag/Einträge ✓' : 'keine kommenden – Ausnahmen im Blatt „' + BLATT.sonder + '" eintragen (Markt fällt aus / findet an anderem Tag statt).')]
+    .concat(s.warnungen.map((w) => '⚠ Sondertermine, ' + w)).join('\n');
 }
 
 /**
@@ -1033,6 +1114,7 @@ function einrichten() {
 
   if (!text_(e['Admin-PIN'])) meldungen.push('⚠ Noch keine Admin-PIN im Blatt „Einstellungen".');
 
+  meldungen.push(sonderBlattSichern_(ss, k));
   meldungen.push(mailsBlattSichern_(ss));
   meldungen.push(ausloeserSichern_());
   const tage = archivTage_(e);

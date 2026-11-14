@@ -80,6 +80,7 @@ Alles mit **dem Google-Konto** machen, dem die Tabelle und der Kalender „Beste
 | Kalender-Fehler | Spalte **Kalender-Abgleich** zeigt „Fehler (n/5): …". Nach 5 Versuchen hört das Skript auf. Ursache beheben (z. B. Kalender-Name im Blatt „Einstellungen"), dann **Bestell-App → Kalender jetzt abgleichen**. |
 | Alte Bestellungen archivieren | Blatt „Einstellungen" → **Archivieren nach Tagen** eine Zahl eintragen (z. B. **60**). Dann wandern Bestellungen, deren Abholtag länger zurückliegt, jede Nacht ins Blatt **„Archiv"** (nichts wird gelöscht). **Nein** = aus. Sofort: **Bestell-App → Alte Bestellungen jetzt archivieren**. |
 | Bestell-Mails (Übersicht für den Einkauf) | Siehe unten **„Bestell-Mails"**. |
+| Markt fällt aus / findet an einem anderen Tag statt | Siehe unten **„Sondertermine"**. |
 | Märkte, Fahrzeuge, Mitarbeiter | Blatt „Konfiguration" wie bisher – die Tablets übernehmen es beim nächsten Aktualisieren. |
 
 ## Bestell-Mails
@@ -105,6 +106,32 @@ Beispiele: **So** · 18:00 · **Mo–Sa** = am Sonntag die ganze kommende Woche.
   Die Test-Mail geht nur an dein eigenes Google-Konto.
 - Die Mails kommen von deinem Google-Konto (Absendername „Seefisch Bestellungen").
   Landet die erste im Spam: dort „Kein Spam" wählen.
+
+## Sondertermine
+
+Märkte, die ausnahmsweise **ausfallen**, **vorgezogen** werden oder **zusätzlich** stattfinden (z. B. vor
+Weihnachten), trägst du im Blatt **„Sondertermine"** ein – eine Zeile pro Ausnahme:
+
+| Spalte | Was eintragen |
+|---|---|
+| **Markt** | Markt aus der Auswahlliste (genau wie im Blatt „Konfiguration"). |
+| **Fällt aus am** | Datum, an dem der Markt **nicht** stattfindet, z. B. `26.12.2026`. Leer lassen, wenn nichts ausfällt. |
+| **Findet statt am** | Datum, an dem der Markt **ausnahmsweise** stattfindet, z. B. `23.12.2026`. Leer lassen, wenn es nur ein Ausfall ist. |
+| **Notiz** | Nur für dich, z. B. „Weihnachten vorgezogen". |
+
+- **Verlegt:** beide Datumsspalten ausfüllen. **Nur Ausfall:** nur „Fällt aus am". **Zusatzmarkt:** nur „Findet statt am".
+- Im Formular der App verschwindet der Ausfalltag aus den Abholtagen, der neue Tag erscheint mit dem Vermerk
+  **„Sondertermin"**. Auf der Startseite steht der Markt am neuen Tag.
+- Die Tablets übernehmen eine Änderung beim nächsten Aktualisieren (spätestens nach ca. 10 Minuten).
+- Bestellungen, die schon für einen Ausfalltag eingetragen sind, bleiben stehen und tragen in der App den roten
+  Hinweis **„⚠ abweichender Markttag"** – bitte mit dem Kunden klären und über „Bearbeiten" verlegen.
+- Vergangene Zeilen stören nicht, du kannst sie stehen lassen oder löschen.
+- Prüfen: **Bestell-App → Einrichten / prüfen** nennt die Zahl der kommenden Sondertermine und meldet Zeilen mit
+  unbekanntem Markt oder unlesbarem Datum.
+
+**Wenn die Liste einmal nicht gepflegt ist:** Im Formular unter „Weitere Termine anzeigen" gibt es den Knopf
+**„Abweichendes Datum eintragen …"**. Damit lässt sich jeder Tag von Dienstag bis Samstag wählen. Die App zeigt dann
+oben ein rotes Band „Bestellung für abweichenden Markttag" und fragt beim Speichern noch einmal nach.
 
 ## Wenn ich später neuen Code schicke
 

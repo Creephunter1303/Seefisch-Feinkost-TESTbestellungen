@@ -1,7 +1,8 @@
 // Prüfung einer Bestellung – dieselben Regeln wie in v3. Wird im Formular (sofort beim
 // Ausfüllen) und von der Datenquelle benutzt; das Backend prüft zusätzlich noch einmal selbst.
 
-import { plusTage, wochentag, datumKurz, VORLAUF_TAGE } from './datum.js';
+import { plusTage, datumKurz, VORLAUF_TAGE } from './datum.js';
+import { findetStatt } from './logik.js';
 
 export const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 };
 
@@ -14,7 +15,8 @@ export function bestellungPruefen(f, konfig, { heute, bearbeiten = false }) {
 
   if (!f.datum) {
     fehler.datum = markt ? 'Bitte einen Abholtag antippen.' : 'Erst den Markt wählen, dann den Abholtag.';
-  } else if (markt && !markt.tage.includes(wochentag(f.datum))) {
+  } else if (markt && !findetStatt(markt, f.datum) && f.abweichend !== true) {
+    // „Abweichendes Datum" (im Formular ausdrücklich bestätigt) darf außerhalb der Markttage liegen.
     fehler.datum = datumKurz(f.datum) + ' ist kein Markttag von ' + markt.name + '.';
   } else if (f.datum < heute) {
     fehler.datum = 'Der Abholtag liegt in der Vergangenheit.';

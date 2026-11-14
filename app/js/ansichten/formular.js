@@ -3,8 +3,8 @@
 
 import { h, toast, vibrieren } from '../ui.js';
 import { lesen, schreiben, loeschen, geraeteId } from '../speicher.js';
-import { heuteIso, plusTage, VORLAUF_TAGE, TAGE_LANG, wochentag, wochenstart, tagMonat, datumKurz, uhrzeit } from '../datum.js';
-import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug } from '../logik.js';
+import { heuteIso, plusTage, VORLAUF_TAGE, TAGE_LANG, wochentag, wochenstart, tagMonat, datumKurz, datumVoll, uhrzeit } from '../datum.js';
+import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug, findetStatt, istSondertermin } from '../logik.js';
 import { bestellungPruefen, MAX_LAENGE } from '../pruefung.js';
 import { Verbindungsfehler } from '../daten/fehler.js';
 import { demoStreifen, unterKopf, namensGitter } from '../komponenten.js';
@@ -22,7 +22,7 @@ export function neueBestellId() {
 }
 
 function leereFelder() {
-  return { id: neueBestellId(), markt: '', datum: '', kunde: '', bestellung: '', kontakt: '', kommentar: '', mitarbeiter: '' };
+  return { id: neueBestellId(), markt: '', datum: '', abweichend: false, kunde: '', bestellung: '', kontakt: '', kommentar: '', mitarbeiter: '' };
 }
 
 function hatInhalt(f) {
@@ -34,6 +34,9 @@ function bereinigen(f, konfig) {
   if (f.markt && !marktFinden(konfig, f.markt)) { f.markt = ''; f.datum = ''; }
   if (f.datum && f.datum < heuteIso()) f.datum = '';
   if (f.mitarbeiter && !konfig.mitarbeiter.includes(f.mitarbeiter)) f.mitarbeiter = '';
+  // „Abweichend" gilt nur, solange der Tag wirklich kein Markttag ist (z. B. Sondertermin inzwischen eingetragen).
+  const m = marktFinden(konfig, f.markt);
+  f.abweichend = !!(f.abweichend && f.datum && m && !findetStatt(m, f.datum));
   return f;
 }
 
@@ -42,6 +45,8 @@ function zustandBauen(modus, felder, wiederhergestellt, original) {
     modus, felder, original, wiederhergestellt,
     beruehrt: {}, versucht: false, sendet: false, fehlgeschlagen: false, meldung: null,
     weitereMaerkte: false, weitereTermine: false,
+    // Abweichendes Datum: Eingabefeld offen? / Wert im Feld / Fehler dazu; Rückfrage vor dem Speichern.
+    datumEingabe: false, datumEntwurf: '', datumEingabeFehler: '', bestaetigen: false, bestaetigt: false,
   };
 }
 
@@ -63,7 +68,7 @@ export function formularBearbeitenStarten(app, b) {
     return zustandBauen('bearbeiten', bereinigen({ ...e.felder }, z.konfig), e.zeit, b);
   }
   const f = {
-    id: b.id, markt: b.markt, datum: b.datum, kunde: b.kunde, bestellung: b.bestellung,
+    id: b.id, markt: b.markt, datum: b.datum, abweichend: true, kunde: b.kunde, bestellung: b.bestellung,
     kontakt: b.kontakt || '', kommentar: b.kommentar || '', mitarbeiter: '',
   };
   return zustandBauen('bearbeiten', bereinigen(f, z.konfig), null, b);
@@ -84,9 +89,11 @@ export function formularZeichnen(app) {
   const z = app.zustand;
   const fo = z.formular;
   const neu = fo.modus === 'neu';
+  const kopf = unterKopf(app, neu ? 'Neue Bestellung' : 'Bestellung bearbeiten', { zurueckText: 'Abbrechen' });
+  bandSetzen(app, kopf);
   const wurzel = h('div', { class: 'bs bs-formular' },
     app.istDemo && demoStreifen(),
-    unterKopf(app, neu ? 'Neue Bestellung' : 'Bestellung bearbeiten', { zurueckText: 'Abbrechen' }),
+    kopf,
     h('div', { class: 'inhalt schmal formular' },
       fo.wiederhergestellt && h('div', { class: 'meldung info', id: 'entwurf-hinweis' },
         h('span', null, 'Entwurf von ' + uhrzeit(fo.wiederhergestellt) + ' Uhr wiederhergestellt.'),
@@ -101,7 +108,8 @@ export function formularZeichnen(app) {
       textFeld(app, 'kommentar', 'Kommentar', { hinweis: 'optional', mehrzeilig: true, platzhalter: 'Besonderheiten, Abholzeit …' }),
       abschnittMitarbeiter(app),
       h('div', { id: 'formular-meldung' }, meldungElement(fo)),
-      h('button', { type: 'button', class: 'knopf betont breit speichern-knopf', id: 'speichern-knopf', onclick: () => speichern(app) },
+      h('div', { id: 'abweichend-frage' }, frageElement(app)),
+      h('button', { type: 'button', class: 'knopf betont breit speichern-knopf', id: 'speichern-knopf', hidden: fo.bestaetigen, onclick: () => speichern(app) },
         speichernInhalt(fo))));
   // Fehler-/OK-Markierungen nach dem Einhängen setzen.
   queueMicrotask(() => PFLICHTFELDER.concat(['kontakt', 'kommentar']).forEach((n) => feldStatus(app, n)));
@@ -158,8 +166,10 @@ function marktWaehlen(app, name) {
   fo.felder.markt = name;
   fo.beruehrt.markt = true;
   // Termin passt nicht zum neuen Markt → leeren, aber nicht rot markieren: rot erst beim Speichern.
-  if (fo.felder.datum && m && !m.tage.includes(wochentag(fo.felder.datum))) { fo.felder.datum = ''; fo.beruehrt.datum = false; }
+  if (fo.felder.datum && m && !findetStatt(m, fo.felder.datum)) { fo.felder.datum = ''; fo.beruehrt.datum = false; }
+  fo.felder.abweichend = false;
   fo.weitereTermine = false;
+  fo.datumEingabe = false;
   entwurfSichern(fo);
   abschnittNeu(app, 'markt');
   abschnittNeu(app, 'datum');
@@ -183,7 +193,8 @@ function abschnittDatum(app) {
     const heute = heuteIso();
     const alle = termine(m, heute, plusTage(heute, VORLAUF_TAGE));
     // Beim Bearbeiten: bisherigen Termin anbieten, auch wenn er außerhalb des Zeitfensters liegt.
-    if (fo.felder.datum && !alle.includes(fo.felder.datum)) alle.unshift(fo.felder.datum);
+    // Ebenso ein von Hand eingetragenes abweichendes Datum – an seiner Stelle in der Reihenfolge.
+    if (fo.felder.datum && !alle.includes(fo.felder.datum)) { alle.push(fo.felder.datum); alle.sort(); }
     const index = alle.indexOf(fo.felder.datum);
     // Eingeklappt: die ersten Termine, dazu ein schon gewählter späterer Termin.
     const sichtbar = fo.weitereTermine ? alle
@@ -194,11 +205,25 @@ function abschnittDatum(app) {
         type: 'button', class: 'mehr-knopf',
         onclick: () => {
           fo.weitereTermine = !fo.weitereTermine;
+          if (!fo.weitereTermine) fo.datumEingabe = false;
           abschnittNeu(app, 'datum');
           if (!fo.weitereTermine) abschnittZeigen('datum');
         },
       }, fo.weitereTermine ? '▴ Weniger Termine anzeigen'
         : '▾ Weitere Termine anzeigen (bis ' + datumKurz(alle[alle.length - 1]) + ')'),
+      // Sicherheitsnetz: Markt findet ausnahmsweise an einem anderen Tag statt und steht nicht in der Liste.
+      (fo.weitereTermine || alle.length <= TERMINE_ANFANGS) && !fo.datumEingabe && h('button', {
+        type: 'button', class: 'mehr-knopf',
+        onclick: () => {
+          fo.datumEingabe = true;
+          fo.datumEntwurf = fo.felder.abweichend ? fo.felder.datum : '';
+          fo.datumEingabeFehler = '';
+          abschnittNeu(app, 'datum');
+          const feld = document.getElementById('feld-abweichend');
+          if (feld) feld.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
+      }, 'Abweichendes Datum eintragen …'),
+      fo.datumEingabe && abweichendEingabe(app, m),
     ];
   }
   return h('div', { class: 'feld', id: 'abschnitt-datum' },
@@ -210,26 +235,125 @@ function abschnittDatum(app) {
 function terminKnopf(app, t) {
   const fo = app.zustand.formular;
   const gewaehlt = fo.felder.datum === t;
+  const m = marktFinden(app.zustand.konfig, fo.felder.markt);
+  // Von Hand eingetragener Tag außerhalb der Markttage: rot, damit er nicht für einen normalen Termin gehalten wird.
+  const abweichend = gewaehlt && !!m && !findetStatt(m, t);
   // Kunden sagen „diese Woche Samstag" / „nächste Woche Samstag" – darum immer der Wochentag
   // (nicht „Morgen") und ein Fähnchen für heute, diese bzw. nächste Woche. „Heute" warnt davor,
   // versehentlich den heutigen Tag statt denselben Tag nächste Woche zu wählen.
   const heute = heuteIso();
   const woche = wochenstart(heute);
-  const marke = t === heute ? 'heute' : wochenstart(t) === woche ? 'diese Woche' : wochenstart(t) === plusTage(woche, 7) ? 'nächste Woche' : null;
+  const marke = abweichend ? 'abweichend' : t === heute ? 'heute' : wochenstart(t) === woche ? 'diese Woche' : wochenstart(t) === plusTage(woche, 7) ? 'nächste Woche' : null;
   return h('button', {
     type: 'button',
-    class: 'auswahl termin' + (gewaehlt ? ' gewaehlt' : ''),
+    class: 'auswahl termin' + (gewaehlt ? ' gewaehlt' : '') + (abweichend ? ' abweichend' : ''),
     'aria-pressed': gewaehlt ? 'true' : 'false',
     onclick: () => {
+      if (abweichend) return; // bleibt gewählt; ändern über einen anderen Termin oder „Abweichendes Datum"
       fo.felder.datum = t;
+      fo.felder.abweichend = false;
+      fo.datumEingabe = false;
       fo.beruehrt.datum = true;
       entwurfSichern(fo);
       abschnittNeu(app, 'datum');
     },
   },
-    marke && h('span', { class: 'termin-marke' + (marke === 'nächste Woche' ? ' naechste' : '') }, marke),
+    marke && h('span', { class: 'termin-marke' + (abweichend ? ' rot' : marke === 'nächste Woche' ? ' naechste' : '') }, marke),
     h('span', { class: 'auswahl-titel' }, (gewaehlt ? '✓ ' : '') + TAGE_LANG[wochentag(t)]),
-    h('small', null, tagMonat(t)));
+    h('small', null, tagMonat(t)),
+    m && istSondertermin(m, t) && h('small', { class: 'sonder' }, 'Sondertermin'));
+}
+
+/** Eingabe für einen Tag außerhalb der Markttage – erst „Übernehmen" wählt ihn (Datumsauswahl bleibt in Ruhe). */
+function abweichendEingabe(app, m) {
+  const fo = app.zustand.formular;
+  const heute = heuteIso();
+  const eingabe = h('input', {
+    type: 'date', id: 'feld-abweichend', class: 'eingabe', min: heute, max: plusTage(heute, VORLAUF_TAGE), value: fo.datumEntwurf,
+  });
+  const merken = () => { fo.datumEntwurf = eingabe.value; };
+  eingabe.addEventListener('input', merken);
+  eingabe.addEventListener('change', merken);
+  return h('div', { class: 'abweichend-eingabe' },
+    h('label', { class: 'abweichend-titel', for: 'feld-abweichend' }, 'Abweichendes Datum'),
+    h('p', { class: 'abweichend-text' }, 'Nur wenn ' + m.name + ' ausnahmsweise an einem anderen Tag stattfindet.'),
+    h('div', { class: 'abweichend-zeile' },
+      eingabe,
+      h('button', { type: 'button', class: 'knopf', onclick: () => { merken(); abweichendUebernehmen(app, m); } }, 'Übernehmen')),
+    h('div', { class: 'feld-fehler' }, fo.datumEingabeFehler));
+}
+
+function abweichendUebernehmen(app, m) {
+  const fo = app.zustand.formular;
+  const t = fo.datumEntwurf;
+  const heute = heuteIso();
+  let fehler = '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) fehler = 'Bitte ein Datum wählen.';
+  else if (t < heute) fehler = 'Das Datum liegt in der Vergangenheit.';
+  else if (t > plusTage(heute, VORLAUF_TAGE)) fehler = 'Höchstens 2 Monate im Voraus.';
+  else if ([0, 1].includes(wochentag(t))) fehler = 'Sonntag und Montag sind nicht möglich.';
+  fo.datumEingabeFehler = fehler;
+  if (!fehler) {
+    const normal = findetStatt(m, t);
+    fo.felder.datum = t;
+    fo.felder.abweichend = !normal;
+    fo.beruehrt.datum = true;
+    fo.datumEingabe = false;
+    entwurfSichern(fo);
+    if (normal) toast(datumKurz(t) + ' ist ein normaler Markttag von ' + m.name + ' – als normaler Termin gewählt.');
+  }
+  abschnittNeu(app, 'datum');
+}
+
+/** Text für Band und Rückfrage, solange ein abweichender Tag gewählt ist – sonst null. */
+function abweichendInfo(app) {
+  const fo = app.zustand.formular;
+  if (!fo || !fo.felder.abweichend || !fo.felder.datum) return null;
+  return { tag: fo.felder.datum, markt: fo.felder.markt };
+}
+
+/** Rotes Band unter der Kopfleiste (bleibt beim Scrollen sichtbar). */
+function bandSetzen(app, kopf = document.querySelector('.bs-formular .kopf.unter')) {
+  if (!kopf) return;
+  const info = abweichendInfo(app);
+  let band = kopf.querySelector('.abweichend-band');
+  kopf.classList.toggle('mit-band', !!info);
+  if (!info) { if (band) band.remove(); return; }
+  if (!band) { band = h('div', { class: 'abweichend-band', role: 'status' }); kopf.append(band); }
+  band.textContent = '⚠ Bestellung für abweichenden Markttag: ' + datumVoll(info.tag) + ' – kein regulärer Markttag von ' + info.markt;
+}
+
+/** Rückfrage vor dem Speichern (zweite Sicherung nach dem roten Band). */
+function frageElement(app) {
+  const fo = app.zustand.formular;
+  const info = abweichendInfo(app);
+  if (!fo.bestaetigen || !info) return null;
+  return h('div', { class: 'abweichend-frage', role: 'alertdialog', 'aria-label': 'Bestellung für abweichenden Markttag' },
+    h('p', { class: 'storno-frage' }, 'Bestellung für abweichenden Markttag speichern?'),
+    h('p', { class: 'abweichend-text' }, h('strong', null, datumVoll(info.tag)), ' ist kein regulärer Markttag von ', h('strong', null, info.markt), '.'),
+    h('div', { class: 'knopf-reihe' },
+      h('button', {
+        type: 'button', class: 'knopf',
+        onclick: () => {
+          fo.bestaetigen = false;
+          frageAktualisieren(app);
+          const el = document.getElementById('abschnitt-datum');
+          if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        },
+      }, 'Zurück – Datum ändern'),
+      h('button', {
+        type: 'button', class: 'knopf rot',
+        onclick: () => { fo.bestaetigen = false; fo.bestaetigt = true; frageAktualisieren(app); speichern(app); },
+      }, 'Ja, für ' + datumKurz(info.tag) + ' speichern')));
+}
+
+function frageAktualisieren(app) {
+  const fo = app.zustand.formular;
+  if (!abweichendInfo(app)) fo.bestaetigen = false;
+  const ziel = document.getElementById('abweichend-frage');
+  if (ziel) ziel.replaceChildren(...[frageElement(app)].filter(Boolean));
+  const knopf = document.getElementById('speichern-knopf');
+  if (knopf) knopf.hidden = fo.bestaetigen;
 }
 
 function textFeld(app, name, titel, { mehrzeilig = false, hinweis = null, platzhalter = '', gross = 'sentences' }) {
@@ -286,6 +410,14 @@ function abschnittNeu(app, name) {
   if (!alt) return;
   alt.replaceWith(ABSCHNITTE[name](app));
   feldStatus(app, name);
+  if (name === 'datum' || name === 'markt') {
+    // Anderer Tag oder Markt: Band anpassen, eine frühere Bestätigung gilt nicht mehr.
+    const fo = app.zustand.formular;
+    fo.bestaetigen = false;
+    fo.bestaetigt = false;
+    bandSetzen(app);
+    frageAktualisieren(app);
+  }
   if (app.zustand.formular.versucht) meldungAktualisieren(app);
 }
 
@@ -357,6 +489,18 @@ async function speichern(app) {
     vibrieren([60, 40, 60]);
     const erstes = document.querySelector('.feld.fehlerhaft');
     if (erstes) erstes.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+
+  // Abweichender Markttag: erst nach ausdrücklicher Bestätigung senden.
+  if (fo.felder.abweichend && !fo.bestaetigt) {
+    fo.bestaetigen = true;
+    fo.meldung = null;
+    meldungAktualisieren(app);
+    frageAktualisieren(app);
+    vibrieren([60, 40, 60]);
+    const frage = document.getElementById('abweichend-frage');
+    if (frage) frage.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 

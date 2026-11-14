@@ -66,7 +66,7 @@ def pruefen(a):
     if not m:
         raise ValueError("Unbekannter Markt: " + a["markt"])
     d = dt.date.fromisoformat(a["datum"])
-    if (d.weekday() + 1) % 7 not in m["tage"]:
+    if (d.weekday() + 1) % 7 not in m["tage"] and a.get("abweichend") is not True:
         raise ValueError("Das Datum passt nicht zu den Markttagen.")
     if d < dt.date.today():
         raise ValueError("Das Datum liegt in der Vergangenheit.")
