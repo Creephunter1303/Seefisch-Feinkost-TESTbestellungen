@@ -29,6 +29,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Markt `ausfall`/`zusatz` (JJJJ-MM-TT, ab heute); überall `findetStatt()` (`logik.js`) bzw. `marktFindetStatt_`
   statt `tage.includes`. Sicherheitsnetz im Formular: „Abweichendes Datum eintragen …" (nur bei aufgeklappten
   Terminen, Di–Sa) sendet `abweichend: true` – nur damit nimmt das Backend einen Tag außerhalb der Markttage an.
+  Sondertermin-Kachel dezent gelb (`.auswahl.termin.sonder`). Das abweichende Datum gilt sofort bei „change" (kein Übernehmen).
   Rot auf Wunsch von Max: Termin-Kachel „ABWEICHEND", Band im Kopf (`.abweichend-band`), Rückfrage vor dem Speichern
   (`.abweichend-frage`). Nichts wird in der Tabelle markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.

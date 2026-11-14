@@ -246,7 +246,7 @@ function terminKnopf(app, t) {
   const marke = abweichend ? 'abweichend' : t === heute ? 'heute' : wochenstart(t) === woche ? 'diese Woche' : wochenstart(t) === plusTage(woche, 7) ? 'nächste Woche' : null;
   return h('button', {
     type: 'button',
-    class: 'auswahl termin' + (gewaehlt ? ' gewaehlt' : '') + (abweichend ? ' abweichend' : ''),
+    class: 'auswahl termin' + (gewaehlt ? ' gewaehlt' : '') + (abweichend ? ' abweichend' : '') + (m && istSondertermin(m, t) ? ' sonder' : ''),
     'aria-pressed': gewaehlt ? 'true' : 'false',
     onclick: () => {
       if (abweichend) return; // bleibt gewählt; ändern über einen anderen Termin oder „Abweichendes Datum"
@@ -264,22 +264,23 @@ function terminKnopf(app, t) {
     m && istSondertermin(m, t) && h('small', { class: 'sonder' }, 'Sondertermin'));
 }
 
-/** Eingabe für einen Tag außerhalb der Markttage – erst „Übernehmen" wählt ihn (Datumsauswahl bleibt in Ruhe). */
+/** Eingabe für einen Tag außerhalb der Markttage – das gewählte Datum gilt sofort (kein „Übernehmen"). */
 function abweichendEingabe(app, m) {
   const fo = app.zustand.formular;
   const heute = heuteIso();
   const eingabe = h('input', {
     type: 'date', id: 'feld-abweichend', class: 'eingabe', min: heute, max: plusTage(heute, VORLAUF_TAGE), value: fo.datumEntwurf,
   });
-  const merken = () => { fo.datumEntwurf = eingabe.value; };
-  eingabe.addEventListener('input', merken);
-  eingabe.addEventListener('change', merken);
+  // „change" kommt erst, wenn das Datum vollständig gewählt ist (Kalender bestätigt bzw. Feld fertig getippt).
+  eingabe.addEventListener('change', () => {
+    if (!eingabe.value) return;
+    fo.datumEntwurf = eingabe.value;
+    abweichendUebernehmen(app, m);
+  });
   return h('div', { class: 'abweichend-eingabe' },
     h('label', { class: 'abweichend-titel', for: 'feld-abweichend' }, 'Abweichendes Datum'),
     h('p', { class: 'abweichend-text' }, 'Nur wenn ' + m.name + ' ausnahmsweise an einem anderen Tag stattfindet.'),
-    h('div', { class: 'abweichend-zeile' },
-      eingabe,
-      h('button', { type: 'button', class: 'knopf', onclick: () => { merken(); abweichendUebernehmen(app, m); } }, 'Übernehmen')),
+    h('div', { class: 'abweichend-zeile' }, eingabe),
     h('div', { class: 'feld-fehler' }, fo.datumEingabeFehler));
 }
 
