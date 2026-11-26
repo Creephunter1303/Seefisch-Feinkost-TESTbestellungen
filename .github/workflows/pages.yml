@@ -1,5 +1,6 @@
 # Veröffentlicht den Ordner app/ auf GitHub Pages, sobald sich auf main etwas daran ändert.
 # Voraussetzung (einmalig): Settings → Pages → Source: „GitHub Actions".
+# Gilt für die echte App und die Testversion (Repo …-TESTbestellungen) gleichermaßen.
 name: App veröffentlichen
 
 on:
