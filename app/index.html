@@ -10,9 +10,9 @@
   <title>Bestellungen · Seefisch</title>
   <link rel="manifest" href="manifest.webmanifest">
   <script>
-    // Testversion = Adresse enthält „-test/" (eigenes Repo …-test). Gleiche Internetadresse wie die echte App,
+    // Testversion = erster Teil der Adresse enthält „test" (Repo „Seefisch-Feinkost-TESTbestellung"). Gleiche Internetadresse wie die echte App,
     // deshalb eigener Speicher (js/speicher.js), eigener Zwischenspeicher (sw.js), eigener Name und ein Rahmen.
-    if (/-test\//.test(location.pathname)) {
+    if (/test/i.test(location.pathname.split('/')[1] || '')) {
       document.documentElement.dataset.umgebung = 'test';
       document.title = 'TEST · ' + document.title;
       document.querySelector('link[rel="manifest"]').href = 'manifest-test.webmanifest';

@@ -875,7 +875,7 @@ textarea.eingabe.link-feld { min-height: 96px; font-size: 16px; word-break: brea
 .tage-fest.von-rechts { animation: von-rechts .2s ease-out; }
 .tage-fest.von-links { animation: von-links .2s ease-out; }
 
-/* ---------- Testversion (Adresse mit „-test/", siehe index.html) ----------
+/* ---------- Testversion (Adresse enthält „test", siehe index.html) ----------
    Violetter Rahmen um den ganzen Bildschirm + Schild oben: kommt sonst nirgends vor, damit niemand
    am Wagen Test und echte App verwechselt. Lässt alle Tipps durch. */
 .testrahmen { display: none; }
