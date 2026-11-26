@@ -41,7 +41,7 @@ def heute():
 def leer(id_, **felder):
     b = {"id": id_, "datum": "", "markt": "", "kunde": "", "bestellung": "", "kontakt": "", "kommentar": "",
          "status": "offen", "erfasstVon": "", "erfasstAm": jetzt(), "erfasstUeber": "", "geaendertVon": "",
-         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": ""}
+         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": "", "paketVon": ""}
     b.update(felder)
     return b
 
@@ -125,9 +125,12 @@ def bearbeiten(a):
             roh = str(a.get("paket", "")).strip()
             if roh and not (roh.isdigit() and 1 <= int(roh) <= 999):
                 raise ValueError("Paketnummer bitte als Zahl von 1 bis 999.")
+            if a.get("mitarbeiter") not in KONFIG["mitarbeiter"]:
+                raise ValueError("Bitte antippen, wer die Paketnummer einträgt.")
             nr = int(roh) if roh else ""
             b["paket"] = nr
-            PROTOKOLL.append(("paket %s" % nr, b["id"], tablet))
+            b["paketVon"] = a["mitarbeiter"] if nr != "" else ""
+            PROTOKOLL.append(("paket %s von %s" % (nr, a["mitarbeiter"]), b["id"], tablet))
             doppelt = [{"kunde": x["kunde"], "markt": x["markt"]} for x in BESTELLUNGEN.values()
                        if nr != "" and x["id"] != b["id"] and x["datum"] == b["datum"] and x.get("paket") == nr and x["status"] != "storniert"]
             antwort = {"ok": True, "bestellung": b}

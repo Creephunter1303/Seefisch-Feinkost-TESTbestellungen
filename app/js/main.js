@@ -102,8 +102,9 @@ app.bestellungen = function () {
       let status = b.status;
       let zeit = b.abgeholtAm;
       let paket = b.paket;
+      let paketVon = b.paketVon;
       for (const e of liste) {
-        if (e.art === 'paket') { paket = e.paket; continue; }
+        if (e.art === 'paket') { paket = e.paket; paketVon = e.paket === '' ? '' : e.mitarbeiter; continue; }
         if (status === 'storniert' && e.status === 'abgeholt') continue; // Storniertes nicht abholen
         status = e.status;
         zeit = e.zeit;
@@ -115,6 +116,7 @@ app.bestellungen = function () {
         storniertVon: status === 'storniert' ? b.storniertVon : '',
         storniertAm: status === 'storniert' ? b.storniertAm : '',
         paket,
+        paketVon,
         wartet: true,
       };
     });
@@ -347,11 +349,11 @@ app.paketDoppelt = function (b, nr) {
   return app.bestellungen().filter((x) => x.id !== b.id && x.datum === b.datum && x.paket === nr && x.status !== 'storniert');
 };
 
-/** Paketnummer setzen ('' = entfernen) – sofort sichtbar, gesendet über die Warteschlange (klappt auch offline). */
-app.paketSetzen = function (id, nr) {
+/** Paketnummer setzen ('' = entfernen) – mit Mitarbeiter (Pflicht), sofort sichtbar, gesendet über die Warteschlange (auch offline). */
+app.paketSetzen = function (id, nr, mitarbeiter) {
   const b = app.bestellungFinden(id);
-  if (!b || b.paket === nr) return;
-  app.warteschlange.hinzufuegen(id, null, 0, { ...zusatzDaten(), art: 'paket', paket: nr, doppeltBekannt: app.paketDoppelt(b, nr).length > 0 });
+  if (!b || b.paket === nr || !mitarbeiter) return;
+  app.warteschlange.hinzufuegen(id, null, 0, { ...zusatzDaten(), art: 'paket', paket: nr, mitarbeiter, doppeltBekannt: app.paketDoppelt(b, nr).length > 0 });
   render();
   toast(nr === '' ? 'Paketnummer entfernt – ' + b.kunde : '📦 Paket ' + nr + ' – ' + b.kunde);
 };

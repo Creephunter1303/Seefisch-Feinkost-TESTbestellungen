@@ -110,7 +110,7 @@ export class Warteschlange {
     if (this.beiAenderung) this.beiAenderung();
     try {
       const anfrage = e.art === 'paket'
-        ? this.dq.paketSetzen({ id: e.bestellId, paket: e.paket, tablet: e.tablet, geraet: e.geraet })
+        ? this.dq.paketSetzen({ id: e.bestellId, paket: e.paket, mitarbeiter: e.mitarbeiter, tablet: e.tablet, geraet: e.geraet })
         : this.dq.statusSetzen({ id: e.bestellId, status: e.status, zeit: e.zeit, tablet: e.tablet, geraet: e.geraet });
       const antwort = await mitZeitlimit(anfrage, ZEITLIMIT_MS);
       this._entfernen(e.nr);

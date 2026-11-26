@@ -2,7 +2,7 @@
 
 import { h, vibrieren, toast } from '../ui.js';
 import { icon } from '../icons.js';
-import { auswahlKnopf } from '../komponenten.js';
+import { auswahlKnopf, namensGitter } from '../komponenten.js';
 import { heuteIso, datumKurz } from '../datum.js';
 import { ansichtGleich, ansichtName, maerkteAmTag, tageText, maerkteNachFahrzeug } from '../logik.js';
 import { verbindungTrennen } from '../daten/index.js';
@@ -155,7 +155,8 @@ function standardBlatt(app) {
 }
 
 // ---------- Paketnummer eintragen (nur freigeschaltete Tablets) ----------
-// Große Zifferntasten wie bei der PIN; gespeichert wird über die Warteschlange (auch offline).
+// Große Zifferntasten wie bei der PIN, darunter Pflicht: wer trägt ein / ändert / entfernt (steht in der Tabelle).
+// Gespeichert wird über die Warteschlange (auch offline).
 
 const PAKET_STELLEN = 3;
 
@@ -175,7 +176,12 @@ function paketBlatt(app) {
     vibrieren(15);
     neu();
   };
-  const speichern = (wert) => { app.overlaySchliessen(); app.paketSetzen(b.id, wert); };
+  const name = o.mitarbeiter || '';
+  const speichern = (wert) => {
+    if (!name) { o.fehler = 'Bitte unten antippen, wer ' + (wert === '' ? 'die Nummer entfernt.' : bisher ? 'die Nummer ändert.' : 'die Nummer einträgt.'); neu(); return; }
+    app.overlaySchliessen();
+    app.paketSetzen(b.id, wert, name);
+  };
   const ziffer = (z) => h('button', { type: 'button', class: 'pin-taste', onclick: () => tippen(z) }, z);
 
   return [
@@ -184,7 +190,7 @@ function paketBlatt(app) {
       h('strong', null, b.kunde),
       h('span', null, b.markt + ' · ' + datumKurz(b.datum)),
       h('span', { class: 'paket-ware' }, b.bestellung)),
-    h('div', { class: 'paket-anzeige' + (o.eingabe ? '' : ' leer'), 'aria-live': 'polite' },
+    h('div', { class: 'paket-anzeige' + (o.eingabe ? '' : ' ohne-nr'), 'aria-live': 'polite' },
       icon('paket', { groesse: 34, strich: 2 }), o.eingabe || '–'),
     doppelt.length > 0 && h('div', { class: 'meldung hinweis paket-doppelt', role: 'status' },
       '⚠ Nr. ' + nr + ' ist am ' + datumKurz(b.datum) + ' schon vergeben: ' + doppelt.map((x) => x.kunde + ' (' + x.markt + ')').join(', ') + '. Speichern geht trotzdem.'),
@@ -193,11 +199,16 @@ function paketBlatt(app) {
       h('button', { type: 'button', class: 'pin-taste klein', onclick: () => { o.eingabe = ''; neu(); } }, 'Löschen'),
       ziffer('0'),
       h('button', { type: 'button', class: 'pin-taste klein', onclick: () => { o.eingabe = o.eingabe.slice(0, -1); neu(); } }, '⌫')),
+    h('div', { class: 'paket-wer' },
+      h('div', { class: 'feld-titel' }, bisher ? 'Wer ändert die Nummer?' : 'Wer trägt die Nummer ein?'),
+      b.paketVon && h('p', { class: 'hinweis-text' }, 'Bisher eingetragen von ' + b.paketVon + '.'),
+      namensGitter(app.zustand.konfig.mitarbeiter, name, (n) => { o.mitarbeiter = n; o.fehler = null; neu(); })),
+    o.fehler && h('div', { class: 'meldung fehler paket-doppelt', role: 'alert' }, '⚠ ' + o.fehler),
     h('div', { class: 'knopf-reihe paket-knoepfe' },
       bisher !== '' && h('button', { type: 'button', class: 'knopf', onclick: () => speichern('') }, 'Nummer entfernen'),
       h('button', {
-        type: 'button', class: 'knopf betont', disabled: o.eingabe === '' || o.eingabe === bisher,
+        type: 'button', class: 'knopf betont', disabled: o.eingabe === '' || o.eingabe === bisher || !name,
         onclick: () => speichern(nr),
-      }, o.eingabe === '' ? 'Nummer tippen' : 'Paket ' + o.eingabe + ' speichern')),
+      }, o.eingabe === '' ? 'Nummer tippen' : !name ? 'Erst Namen antippen' : 'Paket ' + o.eingabe + ' speichern')),
   ];
 }

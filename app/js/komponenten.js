@@ -128,25 +128,32 @@ export function kontaktText(kontakt) {
 }
 
 /**
- * Paketnummer (Weihnachten, Schalter in der Tabelle): „📦 12" neben der Bestellung. An freigeschalteten
- * Tablets ist es ein Knopf zum Eintragen/Ändern – ohne Nummer dann „📦 Nr.". Sonst ohne Nummer: nichts.
+ * Paketnummer (Weihnachten, Schalter in der Tabelle) – Variante „L": eigene Spalte links über die ganze
+ * Zettelhöhe mit „PAKET" und großer Zahl. An freigeschalteten Tablets ein Knopf zum Eintragen/Ändern
+ * (ohne Nummer „PAKET +"). Andere Tablets: ohne Nummer keine Spalte – der Zettel sieht aus wie immer.
  */
 export function paketMarke(app, b) {
   if (!app.paketAn()) return null;
   const nr = b.paket;
-  const darf = app.paketEintragen() && b.status !== 'storniert';
-  if (!darf) {
-    return nr !== '' && nr !== undefined && nr !== null
-      ? h('span', { class: 'paket', role: 'img', 'aria-label': 'Paket ' + nr }, icon('paket', { groesse: 20, strich: 2.2 }), nr)
-      : null;
-  }
   const leer = nr === '' || nr === undefined || nr === null;
+  const darf = app.paketEintragen() && b.status !== 'storniert';
+  const inhalt = [h('span', { class: 'paket-lbl' }, 'PAKET'), h('span', { class: 'paket-nr' + (leer ? ' ohne-nr' : '') }, leer ? '+' : String(nr))];
+  if (!darf) {
+    return leer ? null : h('div', { class: 'paket-spalte', role: 'img', 'aria-label': 'Paket ' + nr }, inhalt);
+  }
   const k = h('button', {
-    type: 'button', class: 'paket knopf-paket' + (leer ? ' leer' : ''),
+    type: 'button', class: 'paket-spalte knopf-paket' + (leer ? ' ohne-nr' : ''),
     'aria-label': leer ? 'Paketnummer eintragen für ' + b.kunde : 'Paket ' + nr + ' – ändern',
-  }, icon('paket', { groesse: 20, strich: 2.2 }), leer ? 'Nr.' : nr);
+  }, inhalt);
   k.addEventListener('click', (e) => { e.stopPropagation(); app.overlayOeffnen('paket', { id: b.id }); });
   return k;
+}
+
+/** Zettel-Inhalt mit Paketspalte links (falls eingeschaltet); sonst unverändert. */
+function mitPaket(app, b, attrs, ...kinder) {
+  const marke = paketMarke(app, b);
+  if (!marke) return h('article', attrs, ...kinder);
+  return h('article', { ...attrs, class: attrs.class + ' mit-paket' }, marke, h('div', { class: 'paket-rest' }, ...kinder));
 }
 
 /** Zettel einer Bestellung – drei Typen: offen (weiß, blau), abgeholt (grün), storniert (rot). */
@@ -162,23 +169,17 @@ export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
 
   if (b.status === 'offen') {
     const infos = [b.kontakt && kontaktText(b.kontakt), b.kommentar && '„' + b.kommentar + '“'].filter(Boolean);
-    return h('article', { class: 'zettel offen' },
-      paketZeile(app, b, oben('', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde))),
+    return mitPaket(app, b, { class: 'zettel offen' },
+      oben('', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde)),
       mitAktion && h('div', { class: 'fuss' },
         h('div', { class: 'infos' },
           infos.length ? infos.map((t) => h('span', null, t)) : h('span', null, 'Keine weiteren Angaben'),
           b.wartet && h('span', null, '⏳ wird gesendet')),
         abgeholtKnopf(app, b)));
   }
-  return h('article', { class: 'zettel ' + b.status },
-    paketZeile(app, b, oben('kopfteil', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde))),
+  return mitPaket(app, b, { class: 'zettel ' + b.status },
+    oben('kopfteil', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde)),
     statusZeile(app, b));
-}
-
-/** Oberteil des Zettels, mit Paketnummer rechts daneben (falls eingeschaltet). */
-function paketZeile(app, b, oben) {
-  const marke = paketMarke(app, b);
-  return marke ? h('div', { class: 'mit-paket' }, oben, marke) : oben;
 }
 
 /**
@@ -189,8 +190,8 @@ function paketZeile(app, b, oben) {
 export function zettelSchlicht(app, b) {
   const oeffnen = () => app.navigieren('detail', { detailId: b.id, detailStorno: null });
   const kontakt = b.kontakt && b.kontakt.trim();
-  return h('article', { class: 'zettel-s', onclick: oeffnen },
-    paketZeile(app, b, h('button', { type: 'button', class: 'ware', 'aria-label': 'Bestellung von ' + b.kunde + ' öffnen: ' + b.bestellung }, b.bestellung)),
+  return mitPaket(app, b, { class: 'zettel-s', onclick: oeffnen },
+    h('button', { type: 'button', class: 'ware', 'aria-label': 'Bestellung von ' + b.kunde + ' öffnen: ' + b.bestellung }, b.bestellung),
     h('div', { class: 'unten' },
       h('div', { class: 'wer' },
         h('span', { class: 'kunde' }, b.kunde,

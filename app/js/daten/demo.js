@@ -173,14 +173,16 @@ export class DemoDaten {
     return { bestellung: kopie(b) };
   }
 
-  async paketSetzen({ id, paket }) {
+  async paketSetzen({ id, paket, mitarbeiter }) {
     await this._netz();
     if (!demoEinstellungen().paketnummern) throw new Serverfehler('Paketnummern sind gerade ausgeschaltet (Tabelle, Blatt „Einstellungen").');
     const nr = paket === '' || paket === null || paket === undefined ? '' : Number(paket);
     if (nr !== '' && !(Number.isInteger(nr) && nr >= 1 && nr <= 999)) throw new Serverfehler('Paketnummer bitte als Zahl von 1 bis 999.');
+    if (!DEMO_KONFIG.mitarbeiter.includes(mitarbeiter)) throw new Serverfehler('Bitte antippen, wer die Paketnummer einträgt.');
     const d = this._daten();
     const b = this._finden(d, id);
     b.paket = nr;
+    b.paketVon = nr === '' ? '' : mitarbeiter;
     schreiben(DATEN, d);
     const doppelt = nr === '' ? [] : d.bestellungen
       .filter((x) => x.id !== id && x.datum === b.datum && x.paket === nr && x.status !== 'storniert')

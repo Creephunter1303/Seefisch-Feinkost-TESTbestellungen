@@ -37,7 +37,8 @@ export function detailZeichnen(app) {
         zeile('Abholung', datumVoll(b.datum) + (rel ? ' · ' + rel : '')),
         zeile('Kontakt', b.kontakt ? kontaktText(b.kontakt) : 'keine Angabe'),
         zeile('Kommentar', b.kommentar || 'kein Kommentar'),
-        app.paketAn() && zeile('Paket', b.paket !== '' && b.paket !== undefined && b.paket !== null ? 'Nr. ' + b.paket : 'noch keine Nummer'),
+        app.paketAn() && zeile('Paket', b.paket !== '' && b.paket !== undefined && b.paket !== null
+          ? 'Nr. ' + b.paket + (b.paketVon ? ' · eingetragen von ' + b.paketVon : '') : 'noch keine Nummer'),
         zeile('Aufgenommen', b.erfasstVon && b.erfasstVon + (b.erfasstAm ? ', ' + zeitpunktText(b.erfasstAm) : ''), true),
         zeile('Geändert', b.geaendertVon && b.geaendertVon + (b.geaendertAm ? ', ' + zeitpunktText(b.geaendertAm) : ''), true),
         zeile('Bestell-Nr.', b.id, true)),

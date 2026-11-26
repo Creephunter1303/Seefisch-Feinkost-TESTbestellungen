@@ -82,8 +82,8 @@ export class AppsScriptDaten {
     return { bestellung: r.bestellung, warnung: r.warnung };
   }
 
-  async paketSetzen({ id, paket }) {
-    const r = await this._senden('paket', { id, paket });
+  async paketSetzen({ id, paket, mitarbeiter }) {
+    const r = await this._senden('paket', { id, paket, mitarbeiter });
     return { bestellung: r.bestellung, doppelt: r.doppelt };
   }
 

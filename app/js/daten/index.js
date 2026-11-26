@@ -6,7 +6,7 @@
 //   aendern(felder)                           → { bestellung, warnung? }
 //   stornieren({ id, mitarbeiter })           → { bestellung, warnung? }
 //   statusSetzen({ id, status, zeit })        → { bestellung, warnung? }   status: 'abgeholt' | 'offen'
-//   paketSetzen({ id, paket })                → { bestellung, doppelt? }   paket: 1–999 oder '' (entfernen)
+//   paketSetzen({ id, paket, mitarbeiter })   → { bestellung, doppelt? }   paket: 1–999 oder '' (entfernen); Bestellung trägt paketVon
 //   pinPruefen(pin)                           → true | false
 //
 // konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug, ausfall: ['JJJJ-MM-TT'], zusatz: [...] }], mitarbeiter: [...] }

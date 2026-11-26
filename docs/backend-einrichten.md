@@ -143,25 +143,29 @@ als Sondertermin an. War es ein Versehen: Zeile löschen (die Bestellung trägt 
 ## Paketnummern (Weihnachten)
 
 Für die Weihnachtswoche kann jede Bestellung eine **Paketnummer** bekommen (Zahl von 1 bis 999). Sie steht dann auf
-allen Tablets rechts neben der Bestellung als **„📦 12"**.
+allen Tablets groß in einer eigenen Spalte **links im Zettel** („PAKET 12").
 
 **Einschalten (für alle Tablets):** Blatt **„Einstellungen"** → **Paketnummern** auf **Ja**. Die Tablets übernehmen
 das beim nächsten Aktualisieren (spätestens nach 3 Minuten, sofort mit Tippen auf den grünen Punkt).
 **Ausschalten:** wieder **Nein**. Die Nummern verschwinden aus der App, bleiben aber in der Tabelle stehen
-(Spalte **„Paketnummer"**, ganz rechts im Blatt „Bestellungen") und sind beim nächsten Einschalten wieder da.
+(Spalten **„Paketnummer"** und **„Paketnummer von"**, ganz rechts im Blatt „Bestellungen") und sind beim nächsten
+Einschalten wieder da.
 
 **Eintragen nur an Tablets, an denen gepackt wird:**
 1. Am Tablet: Zahnrad (Einstellungen) → Abschnitt **Paketnummern** → **Eintragen freischalten (Admin-PIN)** → PIN eingeben.
    (Der Abschnitt erscheint nur, wenn der Schalter in der Tabelle auf „Ja" steht.)
-2. Auf der Startseite hat jeder Zettel jetzt rechts oben das Feld **„📦 Nr."** → antippen → Nummer tippen →
-   **„Paket 12 speichern"**. Ändern: auf die Nummer tippen. **„Nummer entfernen"** löscht sie.
+2. Auf der Startseite hat jeder Zettel jetzt links das Feld **„PAKET +"** → antippen → Nummer tippen →
+   unten antippen, **wer** die Nummer einträgt (Pflicht) → **„Paket 12 speichern"**. Ändern: auf die Nummer tippen,
+   wieder mit Namen. **„Nummer entfernen"** löscht sie (auch mit Namen).
 3. Ist die Nummer am selben Abholtag schon vergeben, erscheint ein gelber Hinweis mit dem anderen Kunden –
    speichern geht trotzdem (z. B. wenn zwei Bestellungen bewusst in ein Paket kommen).
 4. Nach dem Packen: Einstellungen → **Eintragen an diesem Tablet ausschalten** (ohne PIN).
 
 - Ohne Netz wird die Nummer sofort angezeigt und nachgeschickt (wie „Abgeholt").
 - Die Suche (Lupe) findet eine Bestellung auch über die Paketnummer: einfach „12" eingeben.
-- Jede Änderung steht im Blatt **„Protokoll"** („Paketnummer 12", „Paketnummer entfernt") mit dem Tablet.
+- Wer die Nummer zuletzt eingetragen oder geändert hat, steht in der Spalte **„Paketnummer von"** und in der
+  Detailansicht der App. Jede Änderung steht außerdem im Blatt **„Protokoll"** („Paketnummer 12",
+  „Paketnummer entfernt") mit Mitarbeiter und Tablet.
 - Von Hand in der Tabelle eintragen geht auch – nur ganze Zahlen von 1 bis 999 werden angezeigt.
 
 ## Wenn ich später neuen Code schicke

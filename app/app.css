@@ -387,32 +387,37 @@ h1, h2, h3, p { margin: 0; }
 }
 @keyframes ablauf { from { width: 100%; } to { width: 0; } }
 
-/* ---------- Paketnummer (Weihnachten, Schalter in der Tabelle) ----------
-   Neben dem Bestellfeld: neutral dunkelblau mit dünnem Rahmen – keine Signalfarbe (Farbregel bleibt). */
-.mit-paket { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
-.mit-paket > :first-child { flex: 1; min-width: 0; }
-.zettel-s .mit-paket { margin: 10px 10px 0; }
-.zettel-s .mit-paket .ware { width: 100%; margin: 0; }
-.zettel .mit-paket .paket { margin: 10px 10px 0 0; }
-.paket {
-  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  min-width: 76px; min-height: var(--tipp-min); padding: 0 12px;
-  border-radius: var(--radius-feld); background: var(--flaeche); color: var(--blau);
-  box-shadow: inset 0 0 0 2px var(--blau-rahmen);
-  font-family: var(--schrift-schmal); font-size: 30px; font-weight: 700; line-height: 1;
+/* ---------- Paketnummer (Weihnachten, Schalter in der Tabelle) – Variante „L" ----------
+   Eigene Spalte links über die ganze Zettelhöhe, alles andere rückt nach rechts. Neutral dunkelblau,
+   keine Signalfarbe (Farbregel bleibt); Trennlinie in der Rahmenfarbe des Zettels. */
+.zettel.mit-paket, .zettel-s.mit-paket { display: flex; flex-direction: row; align-items: stretch; }
+.paket-rest { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.paket-spalte {
+  flex-shrink: 0; width: 96px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 10px 4px; background: transparent; color: var(--blau); border-right: 3px solid var(--blau-rahmen);
+  border-radius: calc(var(--radius-zettel) - 3px) 0 0 calc(var(--radius-zettel) - 3px);
 }
-.paket svg { flex-shrink: 0; }
-.knopf-paket:active { box-shadow: inset 0 0 0 3.5px var(--blau-aktiv-rand); }
-/* Noch keine Nummer (nur an freigeschalteten Tablets): dezent wie die „mehr"-Knöpfe */
-.knopf-paket.leer { color: var(--text-3); font-size: 20px; font-weight: 600; box-shadow: none; border: 2px dashed var(--strich); }
+.zettel.abgeholt .paket-spalte { border-right-color: var(--gruen-rand); }
+.zettel.storniert .paket-spalte { border-right-color: var(--rot-rand); opacity: .7; }
+.paket-lbl { font-size: 13px; font-weight: 700; letter-spacing: .1em; color: var(--text-3); }
+.paket-nr { font-family: var(--schrift-schmal); font-size: 64px; font-weight: 700; line-height: .9; }
+.paket-nr.ohne-nr { font-size: 36px; color: var(--text-3); }
+.knopf-paket { cursor: pointer; }
+.knopf-paket:active { background: var(--blau-feld); }
+/* Noch keine Nummer (nur an freigeschalteten Tablets): dezent gestrichelt */
+.knopf-paket.ohne-nr { border-right: 3px dashed var(--strich); }
+.knopf-paket.ohne-nr .paket-lbl { color: var(--text-3); }
+@media (max-width: 520px) { .paket-spalte { width: 72px; } .paket-nr { font-size: 46px; } }
 .paket-fuer { display: flex; flex-direction: column; gap: 2px; max-width: 420px; margin: 0 auto 12px; font-size: 18px; color: var(--text-2); }
 .paket-fuer strong { font-size: 22px; color: var(--text); }
 .paket-fuer .paket-ware { font-size: 16px; color: var(--text-3); white-space: pre-line; max-height: 3.6em; overflow: hidden; }
 .paket-anzeige { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 420px; height: 84px; margin: 0 auto 12px; border-radius: var(--radius-feld); box-shadow: inset 0 0 0 2px var(--blau-rahmen); color: var(--blau); font-family: var(--schrift-schmal); font-size: 52px; font-weight: 700; }
-.paket-anzeige.leer { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--strich); }
+.paket-anzeige.ohne-nr { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--strich); }
 .meldung.hinweis { background: var(--hinweis-flaeche); color: var(--hinweis-text); box-shadow: inset 0 0 0 2px var(--hinweis-rand); }
 .meldung.paket-doppelt { max-width: 420px; margin: 0 auto 12px; font-size: 16px; }
 .paket-knoepfe { max-width: 420px; margin: 16px auto 0; }
+.paket-wer { max-width: 420px; margin: 18px auto 0; }
+.paket-wer .feld-titel { margin-bottom: 8px; }
 
 /* ---------- Zettel schlicht (v3, Startseite): Bestellfeld + eine Zeile ---------- */
 

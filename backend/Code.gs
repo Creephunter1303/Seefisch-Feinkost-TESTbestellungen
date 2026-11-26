@@ -22,12 +22,12 @@ const BLATT = {
   sonder: 'Sondertermine',
 };
 
-// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–V neu.
+// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–W neu.
 const SP = {
   ZEIT: 1, MITARBEITER: 2, MARKT: 3, DATUM: 4, KUNDE: 5, BESTELLUNG: 6, KONTAKT: 7, KOMMENTAR: 8,
   EVENT: 9, GERAET: 10, BROWSER: 11, ID: 12, STATUS: 13, GEAENDERT_AM: 14, GEAENDERT_VON: 15,
   STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20, KALENDER: 21,
-  PAKET: 22,
+  PAKET: 22, PAKET_VON: 23,
 };
 
 const KOPF_BESTELLUNGEN = [
@@ -35,7 +35,7 @@ const KOPF_BESTELLUNGEN = [
   'Kalender-Event-ID', 'Geräte-ID', 'Browser (User-Agent)', 'Bestell-ID', 'Status',
   'Zuletzt geändert am', 'Zuletzt geändert von', 'Storniert am', 'Storniert von',
   'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)', 'Kalender-Abgleich',
-  'Paketnummer',
+  'Paketnummer', 'Paketnummer von',
 ];
 
 const KOPF_PROTOKOLL = ['Zeitstempel', 'Bestell-ID', 'Aktion', 'Mitarbeiter', 'Details', 'Geräte-ID', 'Browser (User-Agent)', 'Tablet'];
@@ -334,7 +334,7 @@ function statusSetzen_(ss, tablet, a) {
 }
 
 /**
- * Paketnummer setzen oder entfernen (leer) – beim Packen, ohne Mitarbeiter (Tablet steht im Protokoll).
+ * Paketnummer setzen oder entfernen (leer) – beim Packen. Wer sie eingetippt hat, ist Pflicht (Spalte „Paketnummer von" + Protokoll).
  * Nur bei eingeschaltetem Schalter „Paketnummern". Gleiche Nummer am selben Abholtag → Hinweis `doppelt`,
  * gespeichert wird trotzdem (die App warnt nur).
  */
@@ -344,9 +344,11 @@ function paketSetzen_(ss, tablet, a) {
   const roh = text_(a.paket);
   const nr = roh === '' ? '' : Number(roh);
   if (nr !== '' && !(Number.isInteger(nr) && nr >= 1 && nr <= PAKET_MAX)) throw abgelehnt_('Paketnummer bitte als Zahl von 1 bis ' + PAKET_MAX + '.');
+  const mitarbeiter = text_(a.mitarbeiter);
+  if (konfigLaden_(ss).mitarbeiter.indexOf(mitarbeiter) === -1) throw abgelehnt_('Bitte antippen, wer die Paketnummer einträgt.');
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
   // Spalte fehlt noch (Skript eingefügt, aber „Einrichten / prüfen" nicht ausgeführt) → jetzt anlegen.
-  if (blatt.getMaxColumns() < SP.PAKET || !text_(blatt.getRange(1, SP.PAKET).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
+  if (blatt.getMaxColumns() < SP.PAKET_VON || !text_(blatt.getRange(1, SP.PAKET_VON).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
 
   let werte, details, vorher;
   const lock = LockService.getScriptLock();
@@ -359,7 +361,7 @@ function paketSetzen_(ss, tablet, a) {
     vorher = paketAusZelle_(werte[SP.PAKET - 1]);
     details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
     if (vorher !== nr) {
-      zellenSetzen_(blatt, t.zeile, werte, SP.PAKET, [nr]);
+      zellenSetzen_(blatt, t.zeile, werte, SP.PAKET, [nr, nr === '' ? '' : mitarbeiter]);
       SpreadsheetApp.flush();
     }
   } finally {
@@ -377,7 +379,7 @@ function paketSetzen_(ss, tablet, a) {
     messen_('lesen');
   }
   if (vorher !== nr) {
-    protokoll_(ss, id, nr === '' ? 'Paketnummer entfernt' : 'Paketnummer ' + nr, '', details + (vorher !== '' ? ' (vorher ' + vorher + ')' : ''), a.geraet, tablet.name);
+    protokoll_(ss, id, nr === '' ? 'Paketnummer entfernt' : 'Paketnummer ' + nr, mitarbeiter, details + (vorher !== '' ? ' (vorher ' + vorher + ')' : ''), a.geraet, tablet.name);
     messen_('protokoll');
   }
   return antwort;
@@ -639,6 +641,7 @@ function zeileZuBestellung_(z) {
     storniertVon: text_(z[SP.STORNO_VON - 1]),
     storniertAm: zeitText_(z[SP.STORNO_AM - 1]),
     paket: paketAusZelle_(z[SP.PAKET - 1]),
+    paketVon: text_(z[SP.PAKET_VON - 1]),
   };
 }
 
