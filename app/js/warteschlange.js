@@ -1,4 +1,4 @@
-// Warteschlange für Status-Änderungen (Abgeholt / wieder Offen).
+// Warteschlange für Status-Änderungen (Abgeholt / wieder Offen) und Paketnummern (art: 'paket').
 //
 // Die Änderung erscheint sofort auf dem Bildschirm und wird im Hintergrund gesendet:
 // erst nach Ablauf der Rückgängig-Zeit, der Reihe nach, bei Netzproblemen mit
@@ -69,10 +69,10 @@ export class Warteschlange {
     return { fehler: e.letzterFehler || '', versuche: e.versuche, inSekunden: Math.max(0, Math.round((e.faelligAb - Date.now()) / 1000)) };
   }
 
-  /** Letzter wartender Eintrag je Bestellung (z. B. für „Rückgängig"). */
+  /** Letzte wartende Status-Änderung je Bestellung (z. B. für „Rückgängig"). */
   ueberlagerung() {
     const m = new Map();
-    for (const e of this.eintraege) m.set(e.bestellId, e);
+    for (const e of this.eintraege) if (e.art !== 'paket') m.set(e.bestellId, e);
     return m;
   }
 
@@ -109,11 +109,12 @@ export class Warteschlange {
     this.sendet = e.nr;
     if (this.beiAenderung) this.beiAenderung();
     try {
-      const antwort = await mitZeitlimit(this.dq.statusSetzen({
-        id: e.bestellId, status: e.status, zeit: e.zeit, tablet: e.tablet, geraet: e.geraet,
-      }), ZEITLIMIT_MS);
+      const anfrage = e.art === 'paket'
+        ? this.dq.paketSetzen({ id: e.bestellId, paket: e.paket, tablet: e.tablet, geraet: e.geraet })
+        : this.dq.statusSetzen({ id: e.bestellId, status: e.status, zeit: e.zeit, tablet: e.tablet, geraet: e.geraet });
+      const antwort = await mitZeitlimit(anfrage, ZEITLIMIT_MS);
       this._entfernen(e.nr);
-      if (this.beiErfolg) this.beiErfolg(antwort.bestellung);
+      if (this.beiErfolg) this.beiErfolg(antwort.bestellung, antwort, e);
     } catch (fehler) {
       if (fehler instanceof Verbindungsfehler) {
         e.versuche++;

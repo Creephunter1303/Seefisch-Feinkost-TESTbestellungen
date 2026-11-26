@@ -22,11 +22,12 @@ const BLATT = {
   sonder: 'Sondertermine',
 };
 
-// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–U neu.
+// Spalten im Blatt „Bestellungen" (1-basiert). A–Q wie in v3, R–V neu.
 const SP = {
   ZEIT: 1, MITARBEITER: 2, MARKT: 3, DATUM: 4, KUNDE: 5, BESTELLUNG: 6, KONTAKT: 7, KOMMENTAR: 8,
   EVENT: 9, GERAET: 10, BROWSER: 11, ID: 12, STATUS: 13, GEAENDERT_AM: 14, GEAENDERT_VON: 15,
   STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20, KALENDER: 21,
+  PAKET: 22,
 };
 
 const KOPF_BESTELLUNGEN = [
@@ -34,6 +35,7 @@ const KOPF_BESTELLUNGEN = [
   'Kalender-Event-ID', 'Geräte-ID', 'Browser (User-Agent)', 'Bestell-ID', 'Status',
   'Zuletzt geändert am', 'Zuletzt geändert von', 'Storniert am', 'Storniert von',
   'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)', 'Kalender-Abgleich',
+  'Paketnummer',
 ];
 
 const KOPF_PROTOKOLL = ['Zeitstempel', 'Bestell-ID', 'Aktion', 'Mitarbeiter', 'Details', 'Geräte-ID', 'Browser (User-Agent)', 'Tablet'];
@@ -45,6 +47,7 @@ const EINSTELLUNGEN_STANDARD = [
   ['Admin-PIN', '', '4 Ziffern, selbst eintragen. Nötig, um die Standard-Ansicht eines Tablets zu ändern.'],
   ['App-Adresse', 'https://creephunter1303.github.io/Seefisch-Feinkost-bestellungen/', 'Adresse der Tablet-App (nicht ändern).'],
   ['Web-App-Adresse', '', 'Nach dem Bereitstellen des Skripts hier die Adresse einfügen, die auf /exec endet.'],
+  ['Paketnummern', 'Nein', 'Ja = Paketnummern auf allen Tablets anzeigen (z. B. Weihnachten). Eintragen nur an Tablets, die mit der Admin-PIN freigeschaltet sind. Nein = ausgeblendet; eingetragene Nummern bleiben erhalten.'],
   ['Archivieren nach Tagen', 'Nein', 'Zahl, z. B. 60 = Bestellungen, deren Abholtag länger als 60 Tage zurückliegt, nachts ins Blatt „Archiv" verschieben (hält die App schnell). Nein = nie.'],
 ];
 
@@ -52,6 +55,7 @@ const STATUS_TEXT = { offen: 'Offen', abgeholt: 'Abgeholt', storniert: 'Stornier
 const WOCHENTAGE = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
 const MAX_VORLAUF_TAGE = 70;              // die App bietet 62 Tage an, etwas Puffer
 const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 };
+const PAKET_MAX = 999;
 
 // Spalte „Kalender-Abgleich": Termine trägt ein Zeitauslöser jede Minute nach (spart Wartezeit beim Speichern).
 const KALENDER_WARTET = 'wartet';
@@ -139,6 +143,7 @@ function anfrageBearbeiten_(a) {
       case 'aendern': return aendern_(ss, tablet, a);
       case 'stornieren': return stornieren_(ss, tablet, a);
       case 'status': return statusSetzen_(ss, tablet, a);
+      case 'paket': return paketSetzen_(ss, tablet, a);
       case 'pin': return pinPruefen_(ss, a);
       default: return { ok: false, fehler: 'Unbekannte Aktion: ' + a.aktion };
     }
@@ -158,7 +163,7 @@ function abgelehnt_(text) {
 // ================== Aktionen ==================
 
 function laden_(ss, tablet, a) {
-  const konfig = konfigLaden_(ss);
+  const konfig = konfigFuerApp_(ss);
   messen_('konfig');
   const heute = heuteText_();
   const bestellungen = bestellungenLesen_(ss).filter((b) => b.datum >= heute);
@@ -328,6 +333,56 @@ function statusSetzen_(ss, tablet, a) {
   return { ok: true, bestellung: zeileZuBestellung_(werte) };
 }
 
+/**
+ * Paketnummer setzen oder entfernen (leer) – beim Packen, ohne Mitarbeiter (Tablet steht im Protokoll).
+ * Nur bei eingeschaltetem Schalter „Paketnummern". Gleiche Nummer am selben Abholtag → Hinweis `doppelt`,
+ * gespeichert wird trotzdem (die App warnt nur).
+ */
+function paketSetzen_(ss, tablet, a) {
+  if (!paketAn_(einstellungen_(ss))) throw abgelehnt_('Paketnummern sind gerade ausgeschaltet (Tabelle, Blatt „Einstellungen").');
+  const id = String(a.id || '').trim();
+  const roh = text_(a.paket);
+  const nr = roh === '' ? '' : Number(roh);
+  if (nr !== '' && !(Number.isInteger(nr) && nr >= 1 && nr <= PAKET_MAX)) throw abgelehnt_('Paketnummer bitte als Zahl von 1 bis ' + PAKET_MAX + '.');
+  const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  // Spalte fehlt noch (Skript eingefügt, aber „Einrichten / prüfen" nicht ausgeführt) → jetzt anlegen.
+  if (blatt.getMaxColumns() < SP.PAKET || !text_(blatt.getRange(1, SP.PAKET).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
+
+  let werte, details, vorher;
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const t = zeileFinden_(blatt, id);
+    messen_('suchen');
+    if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
+    werte = t.werte;
+    vorher = paketAusZelle_(werte[SP.PAKET - 1]);
+    details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
+    if (vorher !== nr) {
+      zellenSetzen_(blatt, t.zeile, werte, SP.PAKET, [nr]);
+      SpreadsheetApp.flush();
+    }
+  } finally {
+    lock.releaseLock();
+  }
+  messen_('schreiben');
+
+  const bestellung = zeileZuBestellung_(werte);
+  const antwort = { ok: true, bestellung: bestellung };
+  if (nr !== '') {
+    const doppelt = bestellungenLesen_(ss)
+      .filter((b) => b.id !== id && b.datum === bestellung.datum && b.paket === nr && b.status !== 'storniert')
+      .map((b) => ({ kunde: b.kunde, markt: b.markt }));
+    if (doppelt.length) antwort.doppelt = doppelt;
+    messen_('lesen');
+  }
+  if (vorher !== nr) {
+    protokoll_(ss, id, nr === '' ? 'Paketnummer entfernt' : 'Paketnummer ' + nr, '', details + (vorher !== '' ? ' (vorher ' + vorher + ')' : ''), a.geraet, tablet.name);
+    messen_('protokoll');
+  }
+  return antwort;
+}
+
 function pinPruefen_(ss, a) {
   const pin = String(einstellungen_(ss)['Admin-PIN'] || '').trim();
   messen_('konfig');
@@ -386,6 +441,11 @@ function konfigLaden_(ss) {
   const k = grunddaten_(ss).konfig;
   if (k.fehler) throw abgelehnt_(k.fehler);
   return k;
+}
+
+/** Konfiguration für die App. Der Schalter „Paketnummern" reist mit – so ändert er die Prüfsumme und alle Tablets merken ihn. */
+function konfigFuerApp_(ss) {
+  return Object.assign({}, konfigLaden_(ss), { paketnummern: paketAn_(einstellungen_(ss)) });
 }
 
 function konfigLesen_(ss) {
@@ -498,7 +558,7 @@ function sonderAntwort_(ss, antwort, p, a, tablet, konfig) {
     const notiz = 'vom Tablet „' + tablet.name + '" eingetragen (' + p.mitarbeiter + ', ' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd.MM.yyyy') + ')';
     blatt.appendRow([p.markt, '', p.datum, notiz, fahrzeug]);
     zwischenspeicherLeeren_();
-    antwort.konfig = konfigLaden_(ss);
+    antwort.konfig = konfigFuerApp_(ss);
     antwort.sondertermin = true;
     messen_('sondertermin');
   } catch (err) {
@@ -552,7 +612,7 @@ function bestellungenLesen_(ss) {
   const blatt = blattPflicht_(ss, BLATT.bestellungen);
   const letzte = blatt.getLastRow();
   if (letzte < 2) return [];
-  const werte = blatt.getRange(2, 1, letzte - 1, KOPF_BESTELLUNGEN.length).getValues();
+  const werte = blatt.getRange(2, 1, letzte - 1, breite_(blatt)).getValues();
   return werte
     .filter((z) => text_(z[SP.ID - 1]))
     .map(zeileZuBestellung_)
@@ -578,7 +638,22 @@ function zeileZuBestellung_(z) {
     abgeholtAm: zeitText_(z[SP.ABGEHOLT_AM - 1]),
     storniertVon: text_(z[SP.STORNO_VON - 1]),
     storniertAm: zeitText_(z[SP.STORNO_AM - 1]),
+    paket: paketAusZelle_(z[SP.PAKET - 1]),
   };
+}
+
+/** Paketnummer aus der Zelle: ganze Zahl 1–999, sonst leer (auch bei Tippfehlern von Hand). */
+function paketAusZelle_(wert) {
+  const n = Number(text_(wert));
+  return Number.isInteger(n) && n >= 1 && n <= PAKET_MAX ? n : '';
+}
+
+/**
+ * So viele Spalten lesen, wie das Blatt hat (höchstens alle bekannten). Neue Spalten (z. B. „Paketnummer")
+ * legt erst „Einrichten / prüfen" an – bis dahin darf das Lesen nicht scheitern.
+ */
+function breite_(blatt) {
+  return Math.min(KOPF_BESTELLUNGEN.length, blatt.getMaxColumns());
 }
 
 /** Sucht die Zeile mit der Bestell-ID (Zeilennummern taugen nicht – die Tabelle kann sortiert werden). */
@@ -589,7 +664,7 @@ function zeileFinden_(blatt, id) {
   const treffer = blatt.getRange(2, SP.ID, letzte - 1, 1).createTextFinder(id).matchEntireCell(true).matchCase(true).findNext();
   if (!treffer) return null;
   const zeile = treffer.getRow();
-  return { zeile: zeile, werte: blatt.getRange(zeile, 1, 1, KOPF_BESTELLUNGEN.length).getValues()[0] };
+  return { zeile: zeile, werte: blatt.getRange(zeile, 1, 1, breite_(blatt)).getValues()[0] };
 }
 
 /** Schreibt nebeneinanderliegende Zellen ab Spalte `spalte` und hält die gelesene Zeile `werte` auf demselben Stand. */
@@ -696,6 +771,10 @@ function kalenderAn_(e) {
 }
 
 /** Wert für „Kalender-Abgleich" einer neuen oder geänderten Zeile ('' = Spiegelung aus). */
+function paketAn_(e) {
+  return text_(e['Paketnummern'] || 'Nein').toLowerCase() === 'ja';
+}
+
 function kalenderMarke_(ss) {
   return kalenderAn_(einstellungen_(ss)) ? KALENDER_WARTET : '';
 }
@@ -869,7 +948,7 @@ function archivieren_(ss, tage) {
   try {
     const letzte = blatt.getLastRow();
     if (letzte < 2) return 0;
-    const werte = blatt.getRange(2, 1, letzte - 1, KOPF_BESTELLUNGEN.length).getValues();
+    const werte = blatt.getRange(2, 1, letzte - 1, breite_(blatt)).getValues();
     const alt = [];
     werte.forEach((z, i) => {
       const d = datumAusZelle_(z[SP.DATUM - 1]);
@@ -884,7 +963,8 @@ function archivieren_(ss, tage) {
     const ziel = archiv.getLastRow() + 1;
     const fehlt = ziel + alt.length - 1 - archiv.getMaxRows();
     if (fehlt > 0) archiv.insertRowsAfter(archiv.getMaxRows(), fehlt);
-    archiv.getRange(ziel, 1, alt.length, KOPF_BESTELLUNGEN.length).setValues(alt.map((i) => werte[i]));
+    const n = werte[0].length;
+    archiv.getRange(ziel, 1, alt.length, n).setValues(alt.map((i) => werte[i]));
     SpreadsheetApp.flush();
 
     // Google lässt nicht alle Zeilen unter der Überschrift löschen → notfalls eine leere anhängen.

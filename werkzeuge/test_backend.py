@@ -5,6 +5,7 @@ Aufruf:  python3 werkzeuge/test_backend.py     (läuft auf http://127.0.0.1:8766
 Dann in der App (python3 werkzeuge/server.py) öffnen:
   http://127.0.0.1:8765/#api=http%3A%2F%2F127.0.0.1%3A8766%2F&k=TESTSCHLUESSEL-NUR-LOKAL
 Daten liegen nur im Speicher. Admin-PIN: 4711. Tablet „Seico".
+Schalter „Paketnummern" umschalten: http://127.0.0.1:8766/?paket=an  bzw.  ?paket=aus
 """
 import datetime as dt
 import hashlib
@@ -23,6 +24,7 @@ KONFIG = {
         {"name": "Uetze", "tage": [4], "fahrzeug": "Seico"},
         {"name": "Hildesheim", "tage": [6], "fahrzeug": "Borco Alt"},
     ],
+    "paketnummern": True,
 }
 BESTELLUNGEN = {}
 PROTOKOLL = []
@@ -39,7 +41,7 @@ def heute():
 def leer(id_, **felder):
     b = {"id": id_, "datum": "", "markt": "", "kunde": "", "bestellung": "", "kontakt": "", "kommentar": "",
          "status": "offen", "erfasstVon": "", "erfasstAm": jetzt(), "erfasstUeber": "", "geaendertVon": "",
-         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": ""}
+         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": ""}
     b.update(felder)
     return b
 
@@ -117,6 +119,21 @@ def bearbeiten(a):
             if b["status"] == "storniert":
                 b.update(storniertVon="", storniertAm="")
             b.update(status=a["status"], abgeholtAm=(a.get("zeit") or jetzt()) if a["status"] == "abgeholt" else "")
+        elif aktion == "paket":
+            if not KONFIG["paketnummern"]:
+                raise ValueError("Paketnummern sind gerade ausgeschaltet (Tabelle, Blatt „Einstellungen“).")
+            roh = str(a.get("paket", "")).strip()
+            if roh and not (roh.isdigit() and 1 <= int(roh) <= 999):
+                raise ValueError("Paketnummer bitte als Zahl von 1 bis 999.")
+            nr = int(roh) if roh else ""
+            b["paket"] = nr
+            PROTOKOLL.append(("paket %s" % nr, b["id"], tablet))
+            doppelt = [{"kunde": x["kunde"], "markt": x["markt"]} for x in BESTELLUNGEN.values()
+                       if nr != "" and x["id"] != b["id"] and x["datum"] == b["datum"] and x.get("paket") == nr and x["status"] != "storniert"]
+            antwort = {"ok": True, "bestellung": b}
+            if doppelt:
+                antwort["doppelt"] = doppelt
+            return antwort
         else:
             return {"ok": False, "fehler": "Unbekannte Aktion"}
         PROTOKOLL.append((aktion, b["id"], tablet))
@@ -136,7 +153,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(daten)
 
     def do_GET(self):
-        self._antworten({"ok": True, "info": "Test-Backend läuft", "protokoll": PROTOKOLL[-20:]})
+        if "paket=an" in self.path or "paket=aus" in self.path:
+            KONFIG["paketnummern"] = "paket=an" in self.path
+        self._antworten({"paketnummern": KONFIG["paketnummern"], **{"ok": True, "info": "Test-Backend läuft", "protokoll": PROTOKOLL[-20:]}})
 
     def do_POST(self):
         laenge = int(self.headers.get("Content-Length", 0))

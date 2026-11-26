@@ -247,4 +247,49 @@ beiAenderung();
 r = post({ aktion: 'laden' });
 ok(r.konfig.maerkte.every((m) => !m.zusatz.length && !m.ausfall.length), 'Nach „Bei Änderung": gelöschte Sondertermine sind sofort weg');
 
+// Paketnummern (Weihnachten): Schalter im Blatt „Einstellungen", Spalte V „Paketnummer".
+ok(SHEETS['Bestellungen'].d[0][SP.PAKET - 1] === 'Paketnummer', 'Einrichten ergänzt Spalte V „Paketnummer"');
+const einstZeile = SHEETS['Einstellungen'].d.filter((z) => z[0] === 'Paketnummern')[0];
+ok(einstZeile && einstZeile[1] === 'Nein', 'Einstellung „Paketnummern" = Nein angelegt');
+r = post({ aktion: 'laden' });
+ok(r.konfig.paketnummern === false, 'Laden: Paketnummern aus');
+r = post({ aktion: 'paket', id: 'B-SONDER02', paket: 12 });
+ok(!r.ok && /ausgeschaltet/.test(r.fehler), 'Paket bei ausgeschaltetem Schalter: abgelehnt');
+const standAus = post({ aktion: 'laden' }).stand;
+einstZeile[1] = 'Ja';
+zwischenspeicherLeeren_();
+r = post({ aktion: 'laden', stand: standAus });
+ok(!r.unveraendert && r.konfig.paketnummern === true, 'Schalter an: neuer Stand, alle Tablets merken es');
+r = post({ aktion: 'paket', id: 'B-SONDER02', paket: '12' });
+const zSonder2 = b.d.filter((z) => z[SP.ID - 1] === 'B-SONDER02')[0];
+ok(r.ok && r.bestellung.paket === 12 && zSonder2[SP.PAKET - 1] === 12 && !r.doppelt, 'Paket 12 gespeichert');
+ok(/^Paketnummer 12$/.test(prot[prot.length - 1][2]) && prot[prot.length - 1][3] === '' && prot[prot.length - 1][7] === 'Seico', 'Protokoll: „Paketnummer 12", ohne Mitarbeiter, mit Tablet');
+const protLaenge = prot.length;
+r = post({ aktion: 'paket', id: 'B-SONDER02', paket: 12 });
+ok(r.ok && prot.length === protLaenge, 'Gleiche Nummer erneut: kein neuer Protokolleintrag');
+r = post({ aktion: 'paket', id: 'B-SONDER04', paket: 12 });
+ok(r.ok && r.doppelt && r.doppelt.length === 1 && r.doppelt[0].kunde === 'Sonder', 'Gleiche Nummer am selben Tag: gespeichert, Hinweis „doppelt"');
+r = post({ aktion: 'paket', id: 'B-SONDER04', paket: 13 });
+ok(r.ok && !r.doppelt && /vorher 12/.test(prot[prot.length - 1][4]), 'Andere Nummer: kein Hinweis, Protokoll nennt die alte');
+['0', '1000', '3.5', 'abc'].forEach((x) => {
+  r = post({ aktion: 'paket', id: 'B-SONDER04', paket: x });
+  ok(!r.ok && /1 bis 999/.test(r.fehler), 'Ungültige Paketnummer „' + x + '": abgelehnt');
+});
+r = post({ aktion: 'paket', id: 'B-SONDER04', paket: '' });
+ok(r.ok && r.bestellung.paket === '' && prot[prot.length - 1][2] === 'Paketnummer entfernt', 'Paketnummer entfernt');
+r = post({ aktion: 'paket', id: 'B-GIBTSNIX', paket: 5 });
+ok(!r.ok && /nicht gefunden/.test(r.fehler), 'Unbekannte Bestellung: abgelehnt');
+r = post({ aktion: 'laden' });
+ok(r.bestellungen.filter((x) => x.id === 'B-SONDER02')[0].paket === 12, 'Laden liefert die Paketnummer');
+zSonder2[SP.PAKET - 1] = 'zwölf';
+ok(zeileZuBestellung_(zSonder2).paket === '', 'Tippfehler von Hand in der Spalte: als leer gelesen');
+// Altes Blatt mit nur 21 Spalten (Skript eingefügt, „Einrichten / prüfen" noch nicht ausgeführt)
+const alt21 = new FakeSheet('Bestellungen', b.d.map((z) => z.slice(0, 21)));
+alt21.maxCols = 21;
+SHEETS['Bestellungen'] = alt21;
+r = post({ aktion: 'laden' });
+ok(r.ok && r.bestellungen.length > 0, 'Blatt mit 21 Spalten: Laden klappt trotzdem');
+r = post({ aktion: 'paket', id: 'B-SONDER02', paket: 7 });
+ok(r.ok && alt21.d[0][SP.PAKET - 1] === 'Paketnummer' && r.bestellung.paket === 7, 'Blatt mit 21 Spalten: Paket legt die Spalte selbst an');
+
 print(FEHLER ? FEHLER + ' FEHLER' : 'ALLES OK');

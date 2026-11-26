@@ -16,7 +16,7 @@ const SONDER = 'demo_sondertermine';
 const DEMO_PIN = '1234';
 
 export function demoEinstellungen() {
-  return { offline: false, weihnachten: false, tag: null, ...lesen(EINSTELLUNGEN, {}) };
+  return { offline: false, weihnachten: false, paketnummern: false, tag: null, ...lesen(EINSTELLUNGEN, {}) };
 }
 
 export function demoEinstellungenSpeichern(e) { schreiben(EINSTELLUNGEN, e); }
@@ -28,6 +28,7 @@ const kopie = (x) => JSON.parse(JSON.stringify(x));
 /** Beispiel-Konfiguration mit einem Sondertermin: Hildesheim ist nächste Woche von Samstag auf Freitag vorgezogen. */
 function demoKonfig() {
   const k = kopie(DEMO_KONFIG);
+  k.paketnummern = !!demoEinstellungen().paketnummern;   // wie der Schalter im Blatt „Einstellungen"
   const montag = plusTage(wochenstart(heuteIso()), 7);
   k.maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; m.fahrzeugAm = {}; });
   const m = k.maerkte.find((x) => x.name === 'Hildesheim');
@@ -170,6 +171,21 @@ export class DemoDaten {
     b.abgeholtAm = status === 'abgeholt' ? (zeit || new Date().toISOString()) : '';
     schreiben(DATEN, d);
     return { bestellung: kopie(b) };
+  }
+
+  async paketSetzen({ id, paket }) {
+    await this._netz();
+    if (!demoEinstellungen().paketnummern) throw new Serverfehler('Paketnummern sind gerade ausgeschaltet (Tabelle, Blatt „Einstellungen").');
+    const nr = paket === '' || paket === null || paket === undefined ? '' : Number(paket);
+    if (nr !== '' && !(Number.isInteger(nr) && nr >= 1 && nr <= 999)) throw new Serverfehler('Paketnummer bitte als Zahl von 1 bis 999.');
+    const d = this._daten();
+    const b = this._finden(d, id);
+    b.paket = nr;
+    schreiben(DATEN, d);
+    const doppelt = nr === '' ? [] : d.bestellungen
+      .filter((x) => x.id !== id && x.datum === b.datum && x.paket === nr && x.status !== 'storniert')
+      .map((x) => ({ kunde: x.kunde, markt: x.markt }));
+    return { bestellung: kopie(b), doppelt: doppelt.length ? doppelt : undefined };
   }
 
   async pinPruefen(pin) {

@@ -154,8 +154,11 @@ export function sortieren(liste, konfig) {
     x.kunde.localeCompare(y.kunde, 'de'));
 }
 
-export function suchen(liste, text) {
+export function suchen(liste, text, { paket = false } = {}) {
   const t = text.trim().toLowerCase();
   if (!t) return liste;
-  return liste.filter((b) => [b.kunde, b.bestellung, b.kontakt, b.kommentar, b.markt].join(' ').toLowerCase().includes(t));
+  // Paketnummer nur genau (Suche „12" findet Paket 12, nicht 112) – Text wie gehabt.
+  const nr = paket && /^(paket\s*)?\d{1,3}$/.test(t) ? Number(t.replace(/\D/g, '')) : null;
+  return liste.filter((b) => (nr !== null && b.paket === nr) ||
+    [b.kunde, b.bestellung, b.kontakt, b.kommentar, b.markt].join(' ').toLowerCase().includes(t));
 }

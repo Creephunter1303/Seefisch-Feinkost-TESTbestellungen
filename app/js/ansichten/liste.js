@@ -334,7 +334,7 @@ function suchLeiste(app) {
   const z = app.zustand;
   const feld = h('input', {
     id: 'suchfeld', class: 'eingabe', type: 'search', value: z.suche, autocomplete: 'off',
-    placeholder: 'Kunde oder Ware suchen …', enterkeyhint: 'search', 'aria-label': 'Suche',
+    placeholder: app.paketAn() ? 'Kunde, Ware oder Paket-Nr. suchen …' : 'Kunde oder Ware suchen …', enterkeyhint: 'search', 'aria-label': 'Suche',
   });
   feld.addEventListener('input', () => {
     z.suche = feld.value;
@@ -508,10 +508,10 @@ function sucheBauen(app, alle, inAnsicht) {
   if (!z.suche.trim()) {
     return [h('p', { class: 'hinweis-text' }, 'Name des Kunden oder einen Teil der Bestellung eintippen. Gesucht wird in allen kommenden Tagen ' + ansichtFuer(z.ansicht) + '.')];
   }
-  const treffer = suchen(inAnsicht, z.suche);
+  const treffer = suchen(inAnsicht, z.suche, { paket: app.paketAn() });
   if (!treffer.length) {
     const ids = new Set(inAnsicht.map((b) => b.id));
-    const anderswo = suchen(alle, z.suche).filter((b) => !ids.has(b.id));
+    const anderswo = suchen(alle, z.suche, { paket: app.paketAn() }).filter((b) => !ids.has(b.id));
     return [h('div', { class: 'leer' },
       h('div', { class: 'leer-titel' }, 'Keine Treffer ' + ansichtFuer(z.ansicht)),
       anderswo.length > 0 && h('button', {

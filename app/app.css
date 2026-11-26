@@ -387,6 +387,33 @@ h1, h2, h3, p { margin: 0; }
 }
 @keyframes ablauf { from { width: 100%; } to { width: 0; } }
 
+/* ---------- Paketnummer (Weihnachten, Schalter in der Tabelle) ----------
+   Neben dem Bestellfeld: neutral dunkelblau mit dünnem Rahmen – keine Signalfarbe (Farbregel bleibt). */
+.mit-paket { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+.mit-paket > :first-child { flex: 1; min-width: 0; }
+.zettel-s .mit-paket { margin: 10px 10px 0; }
+.zettel-s .mit-paket .ware { width: 100%; margin: 0; }
+.zettel .mit-paket .paket { margin: 10px 10px 0 0; }
+.paket {
+  flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-width: 76px; min-height: var(--tipp-min); padding: 0 12px;
+  border-radius: var(--radius-feld); background: var(--flaeche); color: var(--blau);
+  box-shadow: inset 0 0 0 2px var(--blau-rahmen);
+  font-family: var(--schrift-schmal); font-size: 30px; font-weight: 700; line-height: 1;
+}
+.paket svg { flex-shrink: 0; }
+.knopf-paket:active { box-shadow: inset 0 0 0 3.5px var(--blau-aktiv-rand); }
+/* Noch keine Nummer (nur an freigeschalteten Tablets): dezent wie die „mehr"-Knöpfe */
+.knopf-paket.leer { color: var(--text-3); font-size: 20px; font-weight: 600; box-shadow: none; border: 2px dashed var(--strich); }
+.paket-fuer { display: flex; flex-direction: column; gap: 2px; max-width: 420px; margin: 0 auto 12px; font-size: 18px; color: var(--text-2); }
+.paket-fuer strong { font-size: 22px; color: var(--text); }
+.paket-fuer .paket-ware { font-size: 16px; color: var(--text-3); white-space: pre-line; max-height: 3.6em; overflow: hidden; }
+.paket-anzeige { display: flex; align-items: center; justify-content: center; gap: 12px; max-width: 420px; height: 84px; margin: 0 auto 12px; border-radius: var(--radius-feld); box-shadow: inset 0 0 0 2px var(--blau-rahmen); color: var(--blau); font-family: var(--schrift-schmal); font-size: 52px; font-weight: 700; }
+.paket-anzeige.leer { color: var(--text-3); box-shadow: inset 0 0 0 2px var(--strich); }
+.meldung.hinweis { background: var(--hinweis-flaeche); color: var(--hinweis-text); box-shadow: inset 0 0 0 2px var(--hinweis-rand); }
+.meldung.paket-doppelt { max-width: 420px; margin: 0 auto 12px; font-size: 16px; }
+.paket-knoepfe { max-width: 420px; margin: 16px auto 0; }
+
 /* ---------- Zettel schlicht (v3, Startseite): Bestellfeld + eine Zeile ---------- */
 
 .zettel-s { background: var(--flaeche); border: 3px solid var(--blau-rahmen); border-radius: var(--radius-zettel); box-shadow: 0 6px 16px rgba(11, 61, 102, .12); min-width: 0; cursor: pointer; }

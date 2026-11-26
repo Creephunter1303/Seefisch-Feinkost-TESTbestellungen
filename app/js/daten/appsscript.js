@@ -82,6 +82,11 @@ export class AppsScriptDaten {
     return { bestellung: r.bestellung, warnung: r.warnung };
   }
 
+  async paketSetzen({ id, paket }) {
+    const r = await this._senden('paket', { id, paket });
+    return { bestellung: r.bestellung, doppelt: r.doppelt };
+  }
+
   async pinPruefen(pin) {
     const r = await this._senden('pin', { pin });
     if (!r.richtig && r.hinweis) throw new Serverfehler(r.hinweis);

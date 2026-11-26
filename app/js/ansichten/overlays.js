@@ -1,15 +1,15 @@
-// Einblendungen von unten: Ansicht wählen, Admin-PIN, Standard-Ansicht.
+// Einblendungen von unten: Ansicht wählen, Admin-PIN, Standard-Ansicht, Paketnummer.
 
 import { h, vibrieren, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { auswahlKnopf } from '../komponenten.js';
-import { heuteIso } from '../datum.js';
+import { heuteIso, datumKurz } from '../datum.js';
 import { ansichtGleich, ansichtName, maerkteAmTag, tageText, maerkteNachFahrzeug } from '../logik.js';
 import { verbindungTrennen } from '../daten/index.js';
 
 export function overlayZeichnen(app) {
   const o = app.zustand.overlay;
-  const baue = { ansicht: ansichtBlatt, pin: pinBlatt, standard: standardBlatt }[o.name];
+  const baue = { ansicht: ansichtBlatt, pin: pinBlatt, standard: standardBlatt, paket: paketBlatt }[o.name];
   const blatt = h('div', { class: 'blatt', role: 'dialog', 'aria-modal': 'true' }, baue ? baue(app) : null);
   const hintergrund = h('div', { class: 'overlay-hintergrund' }, blatt);
   hintergrund.addEventListener('click', (e) => { if (e.target === hintergrund) app.overlaySchliessen(); });
@@ -63,11 +63,13 @@ function ansichtBlatt(app) {
 }
 
 // ---------- Admin-PIN ----------
-// o.ziel: 'standard' (Standard-Ansicht ändern, Vorgabe) oder 'abmelden' (Tablet von der Tabelle trennen)
+// o.ziel: 'standard' (Standard-Ansicht ändern, Vorgabe), 'abmelden' (Tablet von der Tabelle trennen)
+// oder 'paket' (Paketnummern auf diesem Tablet eintragen erlauben)
 
 function pinBlatt(app) {
   const o = app.zustand.overlay;
   const abmelden = o.ziel === 'abmelden';
+  const paket = o.ziel === 'paket';
   if (o.pin === undefined) o.pin = '';
   const neu = () => app.overlayNeuZeichnen();
   const tippen = (ziffer) => {
@@ -81,6 +83,13 @@ function pinBlatt(app) {
         .then((ok) => {
           o.prueft = false;
           if (ok && abmelden) { verbindungTrennen(); location.reload(); return; }
+          if (ok && paket) {
+            app.paketEintragenSetzen(true);
+            app.overlaySchliessen();
+            app.render();
+            toast('📦 Paketnummern eintragen ist auf diesem Tablet freigeschaltet.');
+            return;
+          }
           if (ok) { app.overlayOeffnen('standard', {}, { ersetzen: true }); return; }
           o.pin = '';
           o.fehler = 'Falsche PIN. Bitte erneut versuchen.';
@@ -98,8 +107,9 @@ function pinBlatt(app) {
   };
   const ziffer = (zf) => h('button', { type: 'button', class: 'pin-taste', onclick: () => tippen(zf) }, zf);
   return [
-    blattKopf(app, abmelden ? 'Tablet abmelden' : 'Admin-PIN eingeben'),
-    abmelden ? abmeldenHinweis(app) : h('p', { class: 'hinweis-text' }, 'Nur für die Grundeinstellung des Tablets.'),
+    blattKopf(app, abmelden ? 'Tablet abmelden' : paket ? 'Paketnummern freischalten' : 'Admin-PIN eingeben'),
+    abmelden ? abmeldenHinweis(app)
+      : h('p', { class: 'hinweis-text' }, paket ? 'Admin-PIN eingeben, damit an diesem Tablet Paketnummern eingetragen werden können.' : 'Nur für die Grundeinstellung des Tablets.'),
     h('div', { class: 'pin-punkte', 'aria-label': o.pin.length + ' von 4 Ziffern' },
       [0, 1, 2, 3].map((i) => h('span', { class: 'pin-punkt' + (i < o.pin.length ? ' voll' : '') }))),
     o.prueft && h('p', { class: 'pin-status' }, 'Wird geprüft …'),
@@ -141,5 +151,53 @@ function standardBlatt(app) {
         return auswahlKnopf(f, null, ansichtGleich(a, z.standard), () => waehlen(a), 'lkw');
       }),
       auswahlKnopf('Firma', 'alle Märkte', z.standard && z.standard.typ === 'alle', () => waehlen({ typ: 'alle' }), 'firma')),
+  ];
+}
+
+// ---------- Paketnummer eintragen (nur freigeschaltete Tablets) ----------
+// Große Zifferntasten wie bei der PIN; gespeichert wird über die Warteschlange (auch offline).
+
+const PAKET_STELLEN = 3;
+
+function paketBlatt(app) {
+  const o = app.zustand.overlay;
+  const b = app.bestellungFinden(o.id);
+  if (!b || !app.paketEintragen()) return [blattKopf(app, 'Paketnummer'), h('p', { class: 'hinweis-text' }, 'Nicht verfügbar.')];
+  const bisher = b.paket === '' || b.paket === undefined || b.paket === null ? '' : String(b.paket);
+  if (o.eingabe === undefined) o.eingabe = bisher;
+  const neu = () => app.overlayNeuZeichnen();
+  const nr = o.eingabe === '' ? '' : Number(o.eingabe);
+  const doppelt = app.paketDoppelt(b, nr);
+  const tippen = (z) => {
+    if (o.eingabe.length >= PAKET_STELLEN) return;
+    if (o.eingabe === '' && z === '0') return; // keine führende 0
+    o.eingabe += z;
+    vibrieren(15);
+    neu();
+  };
+  const speichern = (wert) => { app.overlaySchliessen(); app.paketSetzen(b.id, wert); };
+  const ziffer = (z) => h('button', { type: 'button', class: 'pin-taste', onclick: () => tippen(z) }, z);
+
+  return [
+    blattKopf(app, 'Paketnummer'),
+    h('div', { class: 'paket-fuer' },
+      h('strong', null, b.kunde),
+      h('span', null, b.markt + ' · ' + datumKurz(b.datum)),
+      h('span', { class: 'paket-ware' }, b.bestellung)),
+    h('div', { class: 'paket-anzeige' + (o.eingabe ? '' : ' leer'), 'aria-live': 'polite' },
+      icon('paket', { groesse: 34, strich: 2 }), o.eingabe || '–'),
+    doppelt.length > 0 && h('div', { class: 'meldung hinweis paket-doppelt', role: 'status' },
+      '⚠ Nr. ' + nr + ' ist am ' + datumKurz(b.datum) + ' schon vergeben: ' + doppelt.map((x) => x.kunde + ' (' + x.markt + ')').join(', ') + '. Speichern geht trotzdem.'),
+    h('div', { class: 'pin-feld' },
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9'].map(ziffer),
+      h('button', { type: 'button', class: 'pin-taste klein', onclick: () => { o.eingabe = ''; neu(); } }, 'Löschen'),
+      ziffer('0'),
+      h('button', { type: 'button', class: 'pin-taste klein', onclick: () => { o.eingabe = o.eingabe.slice(0, -1); neu(); } }, '⌫')),
+    h('div', { class: 'knopf-reihe paket-knoepfe' },
+      bisher !== '' && h('button', { type: 'button', class: 'knopf', onclick: () => speichern('') }, 'Nummer entfernen'),
+      h('button', {
+        type: 'button', class: 'knopf betont', disabled: o.eingabe === '' || o.eingabe === bisher,
+        onclick: () => speichern(nr),
+      }, o.eingabe === '' ? 'Nummer tippen' : 'Paket ' + o.eingabe + ' speichern')),
   ];
 }

@@ -93,6 +93,8 @@ export function einstellungenZeichnen(app) {
         !app.istDemo && z.gesperrt && linkEinfuegen(),   // neuer Schlüssel → neuen Link einfügen
         !app.istDemo && abmeldenKnopf(app)),
 
+      paketAbschnitt(app),
+
       geschwindigkeit(app),
 
       app.istDemo && demoAbschnitt(app),
@@ -102,11 +104,29 @@ export function einstellungenZeichnen(app) {
         h('p', { class: 'hinweis-text' }, 'Geräte-Kennung: ' + geraeteId()))));
 }
 
+/** Nur sichtbar, wenn der Schalter „Paketnummern" in der Tabelle an ist. Freischalten mit Admin-PIN, Ausschalten ohne. */
+function paketAbschnitt(app) {
+  if (!app.paketAn()) return null;
+  const darf = app.paketEintragen();
+  return abschnitt('Paketnummern',
+    h('p', null, 'Paketnummern sind in der Tabelle eingeschaltet und stehen auf allen Tablets neben der Bestellung.'),
+    h('p', null, 'Eintragen an diesem Tablet: ', h('strong', null, darf ? 'freigeschaltet' : 'nicht freigeschaltet')),
+    h('p', { class: 'hinweis-text' }, darf
+      ? 'Auf dem Zettel „📦 Nr.“ antippen, um beim Packen die Nummer einzutragen oder zu ändern.'
+      : 'Nur an Tablets, an denen gepackt wird. Freischalten mit der Admin-PIN.'),
+    darf
+      ? h('button', { type: 'button', class: 'knopf breit', onclick: () => { app.paketEintragenSetzen(false); app.render(); toast('Paketnummern eintragen ist auf diesem Tablet aus.'); } },
+        'Eintragen an diesem Tablet ausschalten')
+      : h('button', { type: 'button', class: 'knopf breit', onclick: () => app.overlayOeffnen('pin', { ziel: 'paket' }) },
+        icon('schloss', { groesse: 22 }), 'Eintragen freischalten (Admin-PIN)'));
+}
+
 const AKTIONEN = [
   ['neu', 'Neue Bestellung speichern'],
   ['aendern', 'Änderung speichern'],
   ['stornieren', 'Stornieren'],
   ['status', 'Abgeholt / Rückgängig'],
+  ['paket', 'Paketnummer'],
   ['laden', 'Übersicht laden'],
 ];
 const SCHRITTE = {
@@ -171,6 +191,8 @@ function demoAbschnitt(app) {
     h('p', { class: 'hinweis-text' }, 'Admin-PIN im Prototyp: 1234'),
     schalter('Verbindung unterbrechen', 'Zum Testen der Fehlermeldungen (wie Funkloch).', e.offline,
       () => aendern({ offline: !e.offline }, e.offline ? 'Verbindung wieder da.' : 'Verbindung unterbrochen (Test).')),
+    schalter('Paketnummern (Schalter der Tabelle)', 'Wie „Paketnummern = Ja“ im Blatt „Einstellungen“ – für alle Tablets.', e.paketnummern,
+      () => aendern({ paketnummern: !e.paketnummern }, e.paketnummern ? 'Paketnummern aus.' : 'Paketnummern an.')),
     schalter('Weihnachtsmenge', 'Ca. 60 Bestellungen pro Woche statt ca. 10.', e.weihnachten,
       () => aendern({ weihnachten: !e.weihnachten }, 'Beispieldaten werden neu erzeugt …')),
     h('div', { class: 'feld-titel' }, 'Tag simulieren'),

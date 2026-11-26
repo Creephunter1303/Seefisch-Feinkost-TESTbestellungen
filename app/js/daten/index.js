@@ -6,9 +6,12 @@
 //   aendern(felder)                           → { bestellung, warnung? }
 //   stornieren({ id, mitarbeiter })           → { bestellung, warnung? }
 //   statusSetzen({ id, status, zeit })        → { bestellung, warnung? }   status: 'abgeholt' | 'offen'
+//   paketSetzen({ id, paket })                → { bestellung, doppelt? }   paket: 1–999 oder '' (entfernen)
 //   pinPruefen(pin)                           → true | false
 //
 // konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug, ausfall: ['JJJJ-MM-TT'], zusatz: [...] }], mitarbeiter: [...] }
+//   konfig.paketnummern = Schalter „Paketnummern" aus dem Blatt „Einstellungen" (fehlt bei älterem Backend = aus).
+//   Bestellungen tragen dann `paket` (Zahl oder ''); doppelt = [{ kunde, markt }] mit derselben Nummer am selben Tag.
 //   ausfall/zusatz = Sondertermine (können bei älterem Backend fehlen); neu/aendern: `abweichend: true` erlaubt einen Tag außerhalb der Markttage.
 // Fehler: Verbindungsfehler (nichts gespeichert, erneut versuchen; Unterart Zugangsfehler = Tablet
 // gesperrt) oder Serverfehler (abgelehnt). Neu-Anlage ist idempotent (gleiche Bestell-ID).

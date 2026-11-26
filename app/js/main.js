@@ -60,7 +60,13 @@ const zustand = {
 const app = { zustand, istDemo: !!dq.istDemo };
 
 app.warteschlange = new Warteschlange(dq, {
-  beiErfolg: (b) => { if (b) einpflegen(b); },
+  beiErfolg: (b, antwort, eintrag) => {
+    if (b) einpflegen(b);
+    // Gleiche Paketnummer inzwischen von einem anderen Tablet vergeben – war beim Eintippen noch nicht bekannt.
+    if (eintrag && eintrag.art === 'paket' && antwort && antwort.doppelt && !eintrag.doppeltBekannt) {
+      toast('⚠ Paket ' + eintrag.paket + ' gibt es am ' + datumKurz(b.datum) + ' auch bei ' + antwort.doppelt.map((x) => x.kunde).join(', ') + '.', { dauer: 9000 });
+    }
+  },
   beiAblehnung: (eintrag, fehler) => {
     toast('⚠ Nicht übernommen: ' + fehler.message, { dauer: 8000 });
     app.aktualisieren();
@@ -95,7 +101,9 @@ app.bestellungen = function () {
       // „Storno aufheben → Abgeholt", wenn das Aufheben noch nicht beim Server ist.
       let status = b.status;
       let zeit = b.abgeholtAm;
+      let paket = b.paket;
       for (const e of liste) {
+        if (e.art === 'paket') { paket = e.paket; continue; }
         if (status === 'storniert' && e.status === 'abgeholt') continue; // Storniertes nicht abholen
         status = e.status;
         zeit = e.zeit;
@@ -106,6 +114,7 @@ app.bestellungen = function () {
         abgeholtAm: status === 'abgeholt' ? zeit : '',
         storniertVon: status === 'storniert' ? b.storniertVon : '',
         storniertAm: status === 'storniert' ? b.storniertAm : '',
+        paket,
         wartet: true,
       };
     });
@@ -323,6 +332,28 @@ app.rueckgaengig = function (id) {
   vibrieren(25);
   render();
   toast((war === 'storniert' ? 'Storno aufgehoben – ' : 'Rückgängig – ') + b.kunde + ' ist wieder offen.');
+};
+
+// ---------- Paketnummern (Weihnachten) ----------
+// Schalter „Paketnummern" in der Tabelle (für alle Tablets) + Freigabe zum Eintragen pro Tablet (Admin-PIN).
+
+app.paketAn = () => !!(zustand.konfig && zustand.konfig.paketnummern);
+app.paketEintragen = () => app.paketAn() && lesen('paket_eintragen', false) === true;
+app.paketEintragenSetzen = (an) => schreiben('paket_eintragen', !!an);
+
+/** Andere offene/abgeholte Bestellungen am selben Abholtag mit dieser Nummer. */
+app.paketDoppelt = function (b, nr) {
+  if (nr === '' || nr === null || nr === undefined) return [];
+  return app.bestellungen().filter((x) => x.id !== b.id && x.datum === b.datum && x.paket === nr && x.status !== 'storniert');
+};
+
+/** Paketnummer setzen ('' = entfernen) – sofort sichtbar, gesendet über die Warteschlange (klappt auch offline). */
+app.paketSetzen = function (id, nr) {
+  const b = app.bestellungFinden(id);
+  if (!b || b.paket === nr) return;
+  app.warteschlange.hinzufuegen(id, null, 0, { ...zusatzDaten(), art: 'paket', paket: nr, doppeltBekannt: app.paketDoppelt(b, nr).length > 0 });
+  render();
+  toast(nr === '' ? 'Paketnummer entfernt – ' + b.kunde : '📦 Paket ' + nr + ' – ' + b.kunde);
 };
 
 // ---------- Speichern (wartet auf den Server – mit klarer Meldung bei Fehlern) ----------
