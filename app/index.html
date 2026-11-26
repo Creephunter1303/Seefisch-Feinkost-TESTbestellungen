@@ -9,6 +9,15 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Bestellungen · Seefisch</title>
   <link rel="manifest" href="manifest.webmanifest">
+  <script>
+    // Testversion = Adresse enthält „-test/" (eigenes Repo …-test). Gleiche Internetadresse wie die echte App,
+    // deshalb eigener Speicher (js/speicher.js), eigener Zwischenspeicher (sw.js), eigener Name und ein Rahmen.
+    if (/-test\//.test(location.pathname)) {
+      document.documentElement.dataset.umgebung = 'test';
+      document.title = 'TEST · ' + document.title;
+      document.querySelector('link[rel="manifest"]').href = 'manifest-test.webmanifest';
+    }
+  </script>
   <link rel="icon" type="image/png" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="app.css">
@@ -23,6 +32,7 @@
   </div>
   <div id="overlay" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div class="testrahmen" aria-hidden="true"><span>Testversion</span></div>
   <noscript><p class="start-laden">Bitte JavaScript aktivieren.</p></noscript>
 </body>
 </html>

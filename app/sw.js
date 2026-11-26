@@ -4,14 +4,18 @@
 // Bei jeder Änderung an der App VERSION erhöhen (und APP_VERSION in js/version.js),
 // sonst bekommen die Tablets die neue Version nicht.
 
-const VERSION = '0.6.2';
-const CACHE = 'seefisch-app-' + VERSION;
+const VERSION = '0.6.3';
+// Die Testversion (Adresse mit „-test/") teilt sich die Internetadresse mit der echten App – eigener Name,
+// damit die beiden sich beim Aufräumen nicht gegenseitig den Zwischenspeicher löschen.
+const PRAEFIX = /-test\//.test(self.location.pathname) ? 'seefisch-test-' : 'seefisch-app-';
+const CACHE = PRAEFIX + VERSION;
 
 const DATEIEN = [
   './',
   './index.html',
   './app.css',
   './manifest.webmanifest',
+  './manifest-test.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
@@ -22,6 +26,7 @@ const DATEIEN = [
   './schriften/barlow-condensed-latin-700-normal.woff2',
   './js/main.js',
   './js/version.js',
+  './js/umgebung.js',
   './js/speicher.js',
   './js/datum.js',
   './js/logik.js',
@@ -56,7 +61,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((namen) => Promise.all(namen.filter((n) => n.startsWith('seefisch-app-') && n !== CACHE).map((n) => caches.delete(n))))
+      .then((namen) => Promise.all(namen.filter((n) => n.startsWith(PRAEFIX) && n !== CACHE).map((n) => caches.delete(n))))
       .then(() => self.clients.claim()));
 });
 

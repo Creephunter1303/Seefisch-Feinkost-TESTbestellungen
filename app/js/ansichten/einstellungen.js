@@ -9,6 +9,7 @@ import { ansichtName } from '../logik.js';
 import { demoEinstellungen, demoEinstellungenSpeichern, demoDatenZuruecksetzen } from '../daten/demo.js';
 import { verbindungTrennen } from '../daten/index.js';
 import { APP_VERSION } from '../version.js';
+import { TEST } from '../umgebung.js';
 import { linkEinfuegen } from './link-einfuegen.js';
 import { messungen, messungenLoeschen } from '../messung.js';
 
@@ -97,7 +98,7 @@ export function einstellungenZeichnen(app) {
       app.istDemo && demoAbschnitt(app),
 
       abschnitt('Über diese App',
-        h('p', null, 'Seefisch-Feinkost · Bestellungen · Version ' + APP_VERSION + (app.istDemo ? ' (Prototyp)' : '')),
+        h('p', null, 'Seefisch-Feinkost · Bestellungen · Version ' + APP_VERSION + (app.istDemo ? ' (Prototyp)' : '') + (TEST ? ' · TESTVERSION' : '')),
         h('p', { class: 'hinweis-text' }, 'Geräte-Kennung: ' + geraeteId()))));
 }
 

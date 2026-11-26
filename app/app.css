@@ -874,3 +874,17 @@ textarea.eingabe.link-feld { min-height: 96px; font-size: 16px; word-break: brea
 .liste.von-links { animation: von-links .18s ease-out; }
 .tage-fest.von-rechts { animation: von-rechts .2s ease-out; }
 .tage-fest.von-links { animation: von-links .2s ease-out; }
+
+/* ---------- Testversion (Adresse mit „-test/", siehe index.html) ----------
+   Violetter Rahmen um den ganzen Bildschirm + Schild oben: kommt sonst nirgends vor, damit niemand
+   am Wagen Test und echte App verwechselt. Lässt alle Tipps durch. */
+.testrahmen { display: none; }
+[data-umgebung="test"] .testrahmen {
+  display: block; position: fixed; inset: 0; z-index: 9999; pointer-events: none;
+  box-shadow: inset 0 0 0 5px #6D28D9;
+}
+[data-umgebung="test"] .testrahmen span {
+  position: absolute; top: env(safe-area-inset-top, 0); left: 50%; transform: translateX(-50%);
+  background: #6D28D9; color: #FFFFFF; font: 700 13px/1 "Barlow Condensed", sans-serif;
+  letter-spacing: .08em; text-transform: uppercase; padding: 3px 12px 5px; border-radius: 0 0 8px 8px;
+}

@@ -1,7 +1,10 @@
 // Dauerhafte Ablage auf dem Tablet (localStorage). Jeder Zugriff kann fehlschlagen
 // (Privatmodus, voller Speicher) – dann arbeitet die App ohne Gedächtnis weiter.
 
-const PREFIX = 'sf_';
+import { TEST } from './umgebung.js';
+
+// Echte App: „sf_…" (so bleiben die gespeicherten Verbindungen der Tablets gültig), Testversion: „sf_test_…".
+const PREFIX = TEST ? 'sf_test_' : 'sf_';
 
 export function lesen(schluessel, standard = null) {
   try {
