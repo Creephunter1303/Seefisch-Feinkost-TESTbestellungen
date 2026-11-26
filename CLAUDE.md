@@ -38,10 +38,13 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   An der Bestellung selbst wird nichts markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
-- Testumgebung (`docs/testumgebung.md`): Repo `Seefisch-Feinkost-TESTbestellungen` (Git-Remote `test`) + Kopie der Tabelle mit eigenem
-  Skript. Erkennung: erster Pfadteil enthält „test" (ohne Groß/klein) (`index.html` → `data-umgebung="test"`, `js/umgebung.js`, `sw.js`):
-  Speicher-Präfix `sf_test_` statt `sf_`, Cache `seefisch-test-`, `manifest-test.webmanifest`, violetter Rahmen
-  `.testrahmen`. **Ablauf: Änderungen erst `git push test main`, nach „passt"/„live" von Max `git push origin main`.**
+- **Testumgebung (`docs/testumgebung.md`) – verbindlicher Ablauf:** Jede Änderung zuerst nur `git push test main`
+  (Repo `Seefisch-Feinkost-TESTbestellungen`, Remote `test`) und geänderten `Code.gs` von Max nur in die Test-Tabelle
+  (Kopie, Kalender aus, Bestell-Mails aus). **`git push origin main` (live) erst nach ausdrücklichem „passt"/„live schalten"
+  von Max** – dann Code.gs auch in die echte Tabelle. Nur bei kaputtem Live-Stand nach Rücksprache direkt live (und test mitziehen).
+  Technik: erster Pfadteil enthält „test" (ohne Groß/klein; echter Repo-Name darf nie „test" enthalten) →
+  `index.html` setzt `data-umgebung="test"` (`js/umgebung.js`, `sw.js`): Speicher-Präfix `sf_test_` statt `sf_`,
+  Cache `seefisch-test-`, `manifest-test.webmanifest`, violetter Rahmen `.testrahmen`. Tabellen-Links nie ins Repo.
 - Veröffentlichung: GitHub Pages per Actions (`.github/workflows/pages.yml`, Ordner `app/`).
   **Repo ist öffentlich** → keine echten Mitarbeiternamen, keine Tabellen-ID, keine Schlüssel ins Repo.
 

@@ -16,6 +16,10 @@ landet. Im Code stehen weder Kundendaten noch Zugangsschlüssel – deshalb darf
 
 ## Updates
 
+**Neue Versionen gehen zuerst in die Testversion** (Repo `Seefisch-Feinkost-TESTbestellungen`) und erst nach
+Freigabe hierher – siehe [Testumgebung](testumgebung.md).
+
+
 Neue Versionen lade ich ins Repo hoch; GitHub veröffentlicht sie in 1–2 Minuten automatisch.
 Die Tablets holen sich die neue Version beim nächsten Öffnen der App von selbst
 (Prüfen: ⚙ Einstellungen → „Über diese App" → Versionsnummer).
