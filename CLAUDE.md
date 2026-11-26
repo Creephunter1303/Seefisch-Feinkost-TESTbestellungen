@@ -38,7 +38,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   An der Bestellung selbst wird nichts markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
-- Testumgebung (`docs/testumgebung.md`): Repo `Seefisch-Feinkost-TESTbestellung` (Git-Remote `test`) + Kopie der Tabelle mit eigenem
+- Testumgebung (`docs/testumgebung.md`): Repo `Seefisch-Feinkost-TESTbestellungen` (Git-Remote `test`) + Kopie der Tabelle mit eigenem
   Skript. Erkennung: erster Pfadteil enthält „test" (ohne Groß/klein) (`index.html` → `data-umgebung="test"`, `js/umgebung.js`, `sw.js`):
   Speicher-Präfix `sf_test_` statt `sf_`, Cache `seefisch-test-`, `manifest-test.webmanifest`, violetter Rahmen
   `.testrahmen`. **Ablauf: Änderungen erst `git push test main`, nach „passt"/„live" von Max `git push origin main`.**

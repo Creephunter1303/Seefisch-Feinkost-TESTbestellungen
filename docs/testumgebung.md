@@ -6,8 +6,8 @@ gehen sie an die echten Tablets.
 
 | | Echt | Test |
 |---|---|---|
-| App-Adresse | https://creephunter1303.github.io/Seefisch-Feinkost-bestellungen/ | https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellung/ |
-| Repo | Seefisch-Feinkost-bestellungen | Seefisch-Feinkost-TESTbestellung |
+| App-Adresse | https://creephunter1303.github.io/Seefisch-Feinkost-bestellungen/ | https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellungen/ |
+| Repo | Seefisch-Feinkost-bestellungen | Seefisch-Feinkost-TESTbestellungen |
 | Tabelle | Fisch-Bestellungen | Kopie, z. B. „Fisch-Bestellungen TEST" |
 | Erkennbar an | – | violetter Rahmen + Schild „TESTVERSION", Einstellungen → „Über diese App" |
 
@@ -18,7 +18,7 @@ Gerät – ein Tablet kann also beide Apps haben, ohne dass sie sich die Verbind
 
 ### 1. Test-Repo auf GitHub anlegen
 1. Auf github.com oben rechts **+** → **New repository**.
-2. Repository name: **`Seefisch-Feinkost-TESTbestellung`** (wichtig: „test" muss im Namen vorkommen, der echte Name darf es nie enthalten).
+2. Repository name: **`Seefisch-Feinkost-TESTbestellungen`** (wichtig: „test" muss im Namen vorkommen, der echte Name darf es nie enthalten).
 3. **Public** auswählen (GitHub Pages ist nur für öffentliche Repos kostenlos). Kein README, keine
    .gitignore, keine Lizenz anhaken → **Create repository**.
 4. Mir Bescheid geben – ich lade den Code hoch.
@@ -30,7 +30,7 @@ Gerät – ein Tablet kann also beide Apps haben, ohne dass sie sich die Verbind
    Das Skript wird mitkopiert.
 2. In der **Kopie**, Blatt **„Einstellungen"**:
    - **Kalender-Spiegelung** → **Nein** (sonst landen Testbestellungen im echten Kalender)
-   - **App-Adresse** → `https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellung/`
+   - **App-Adresse** → `https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellungen/`
    - **Web-App-Adresse** → Inhalt löschen (kommt gleich neu)
 3. Blatt **„Bestell-Mails"**: in jeder Zeile **Aktiv** → **Nein** (oder die Empfänger löschen).
 4. **Erweiterungen → Apps Script** (öffnet das Skript der Kopie) → **Bereitstellen → Neue Bereitstellung**
