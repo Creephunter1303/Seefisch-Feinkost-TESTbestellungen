@@ -1010,3 +1010,7 @@ button.d-tag-kopf:hover { background: rgba(11, 61, 102, .04); }
 .kipp.zu svg { position: absolute; top: 13px; left: 13px; z-index: 1; color: var(--text-3); }
 /* Computer-Ansicht: Hinweisband – Knopf direkt hinter dem Text; Text und Fläche wie normale Oberfläche (Pfeil, nicht markierbar), nur der Knopf zeigt die Hand */
 .d-band { justify-content: flex-start; gap: 16px; cursor: default; -webkit-user-select: none; user-select: none; }
+/* Computer-Ansicht: Karte „Ganze Woche" ganz unten in der Leiste */
+.d-wochenkarte { margin-top: auto; }
+.d-woche > .d-tag:nth-last-child(2) { margin-bottom: 14px; }
+.d-wochenkarte .d-name b, .d-wochenkarte .d-name span { white-space: nowrap; }

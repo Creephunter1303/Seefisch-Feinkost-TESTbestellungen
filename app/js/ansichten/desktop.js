@@ -2,9 +2,10 @@
 // breites Fenster (≥ 1400 px) UND Maus/Trackpad als Hauptzeiger (app.istDesktop() in main.js).
 // Tablets und Handys haben einen Touch-Hauptzeiger und sehen diese Ansicht nie.
 //
-// Links die Woche (jeder Tag eine Karte, nur der gewählte Tag zeigt seine Märkte), in der Mitte der
-// gewählte Tag mit allen Zetteln, rechts die angeklickte Bestellung. Tasten: ← → Tag, Esc schließt
-// das Detail bzw. ein Fenster, leert die Suche, ⌘F / Strg+F sucht.
+// Links die Woche (jeder Tag eine Karte, nur der gewählte Tag zeigt seine Märkte; ganz unten die Karte
+// „Ganze Woche"), in der Mitte der gewählte Tag bzw. die ganze Woche mit allen Zetteln, rechts die
+// angeklickte Bestellung. Tasten: ← → Tag (in der Wochenübersicht: Woche), Esc schließt das Detail bzw.
+// ein Fenster, leert die Suche, ⌘F / Strg+F sucht.
 
 import { h } from '../ui.js';
 import { icon } from '../icons.js';
@@ -19,7 +20,7 @@ import { detailPanel } from './detail.js';
 
 export function desktopZeichnen(app) {
   const z = app.zustand;
-  z.zeitraum = 'tag';          // die Woche steht links – in der Mitte immer ein Tag
+  if (z.zeitraum !== 'woche') z.zeitraum = 'tag';   // Mitte: ein Tag oder (Karte unten links) die ganze Woche
   tagAnpassen(app);
   return h('div', { class: 'bs bs-desktop' },
     app.istDemo && demoStreifen(),
@@ -107,7 +108,26 @@ function wochenSpalte(app) {
   return [
     h('div', { class: 'd-woche-titel' }, titel + ' · ' + tagMonat(plusTage(woche, 1)) + ' – ' + tagMonat(plusTage(woche, 5))),
     ...festeTage(woche).map((t) => tagKarte(app, t, inAnsicht.filter((b) => b.datum === t), mitBestellung)),
+    wochenKarte(app, woche, inAnsicht),
   ];
+}
+
+/** Ganz unten in der Leiste: ganze Woche – in der Mitte alle Tage mit ihren Märkten untereinander. */
+function wochenKarte(app, woche, inAnsicht) {
+  const z = app.zustand;
+  const aktiv = z.zeitraum === 'woche';
+  const heute = heuteIso();
+  const kw = String(kalenderwoche(woche));
+  const offen = inAnsicht.filter((b) => b.status === 'offen' && b.datum >= heute && anzeigeWoche(b.datum) === woche).length;
+  return h('div', { class: 'd-tag d-wochenkarte' + (aktiv ? ' aktiv' : '') },
+    h('button', {
+      type: 'button', class: 'd-tag-kopf', 'aria-pressed': aktiv ? 'true' : 'false',
+      'aria-label': 'Ganze Woche anzeigen, KW ' + kw + ', ' + offen + ' offen',
+      onclick: () => app.zeitraumSetzen('woche'),
+    },
+      h('span', { class: 'd-datum' }, h('span', { class: 'mon' }, 'KW'), h('span', { class: 'nr' }, kw)),
+      h('span', { class: 'd-name' }, h('b', null, 'Ganze Woche'), h('span', null, 'Di ' + tagMonat(plusTage(woche, 1)) + ' – Sa ' + tagMonat(plusTage(woche, 5)))),
+      h('span', { class: 'd-zahl' + (offen ? '' : ' null') }, h('b', null, offen ? String(offen) : '–'), h('span', null, offen ? 'offen' : 'keine'))));
 }
 
 function tagKarte(app, t, amTag, mitBestellung) {
@@ -115,7 +135,7 @@ function tagKarte(app, t, amTag, mitBestellung) {
   const heute = heuteIso();
   const vorbei = t < heute;
   const geht = !vorbei && waehlbar(app, t, mitBestellung);
-  const aktiv = geht && z.tag === t;
+  const aktiv = geht && z.zeitraum === 'tag' && z.tag === t;
   const namen = maerkteAmTag(z.konfig, z.ansicht, t).map((m) => m.name);
   for (const b of sortieren(amTag, z.konfig)) if (!namen.includes(b.markt)) namen.push(b.markt);
   const offen = amTag.filter((b) => b.status === 'offen').length;
@@ -168,7 +188,8 @@ export function desktopTastenEinrichten(app) {
     if (imFeld || e.metaKey || e.ctrlKey || e.altKey) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
-      tagWechseln(app, e.key === 'ArrowRight' ? 1 : -1);
+      const richtung = e.key === 'ArrowRight' ? 1 : -1;
+      if (z.zeitraum === 'woche') wocheWechseln(app, richtung); else tagWechseln(app, richtung);
     } else if (e.key === 'Escape' && z.detailId) {
       app.detailSchliessen();
     }
