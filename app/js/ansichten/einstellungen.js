@@ -18,14 +18,20 @@ function abschnitt(titel, ...inhalt) {
 }
 
 /** Schalter-Zeile mit Kippschalter (Vorlage F6 v3); Wort „An"/„Aus" und Schalter sind ein Knopf (≥ 56 px). */
-function schalter(titel, erklaerung, an, beiWechsel) {
+function schalter(titel, erklaerung, an, beiWechsel, { pin = false } = {}) {
   const texte = Array.isArray(erklaerung) ? erklaerung : [erklaerung];
-  return h('div', { class: 'schalter-zeile' },
-    h('div', { class: 'schalter-text' }, h('strong', null, titel), texte.filter(Boolean).map((t) => h('span', null, t))),
+  // pin: Einschalten nur mit Admin-PIN → ausgeschaltet ausgegraut mit Schloss, damit klar ist: nicht selbst änderbar.
+  const zu = pin && !an;
+  return h('div', { class: 'schalter-zeile' + (zu ? ' gesperrt' : '') },
+    h('div', { class: 'schalter-text' },
+      h('strong', null, titel, pin && h('span', { class: 'pin-marke' }, icon('schloss', { groesse: 14, strich: 2.4 }), 'Admin-PIN')),
+      texte.filter(Boolean).map((t) => h('span', null, t))),
     h('button', {
-      type: 'button', class: 'kipp-knopf', 'aria-pressed': an ? 'true' : 'false', 'aria-label': titel,
+      type: 'button', class: 'kipp-knopf', 'aria-pressed': an ? 'true' : 'false',
+      'aria-label': titel + (zu ? ' – einschalten mit Admin-PIN' : ''),
       onclick: beiWechsel,
-    }, h('span', { class: 'kipp-wort' }, an ? 'An' : 'Aus'), h('span', { class: 'kipp' + (an ? ' an' : '') })));
+    }, h('span', { class: 'kipp-wort' }, an ? 'An' : 'Aus'),
+      h('span', { class: 'kipp' + (an ? ' an' : '') + (zu ? ' zu' : '') }, zu && icon('schloss', { groesse: 18, strich: 2.4 }))));
 }
 
 /**
@@ -72,13 +78,12 @@ export function einstellungenZeichnen(app) {
         schalter('Erledigte Bestellungen einklappen', [
           'An: Abgeholte und stornierte Zettel stehen als eine Zeile „… anzeigen“ unter dem Markt. Aus: Sie bleiben als grüne und rote Zettel sichtbar.',
           'Gilt nur für dieses Gerät und bleibt gespeichert.',
-          'Einschalten nur mit Admin-PIN, Ausschalten jederzeit.',
-        ], app.erledigteEinklappen(), () => mitPin(app, 'einklappen', app.erledigteEinklappen(), app.erledigteEinklappenSetzen)),
+        ], app.erledigteEinklappen(), () => mitPin(app, 'einklappen', app.erledigteEinklappen(), app.erledigteEinklappenSetzen), { pin: true }),
         // Nur am Computer sichtbar (breites Fenster + Maus) – Tablets bekommen die Desktop-Ansicht nie.
         app.desktopMoeglich() && schalter('Computer-Ansicht (Woche · Tag · Detail)', [
           'An: Links die Woche, in der Mitte der gewählte Tag, rechts die angeklickte Bestellung. Aus: dieselbe Ansicht wie auf dem Tablet.',
-          'Erscheint nur am Computer mit breitem Fenster. Gilt nur für dieses Gerät. Einschalten nur mit Admin-PIN.',
-        ], app.desktopErlaubt(), () => mitPin(app, 'desktop', app.desktopErlaubt(), app.desktopErlaubtSetzen))),
+          'Erscheint nur am Computer mit breitem Fenster. Gilt nur für dieses Gerät.',
+        ], app.desktopErlaubt(), () => mitPin(app, 'desktop', app.desktopErlaubt(), app.desktopErlaubtSetzen), { pin: true })),
 
       abschnitt('Verbindung',
         h('p', null, z.fehler ? '⚠ Letzte Aktualisierung fehlgeschlagen: ' + z.fehler : 'Verbindung in Ordnung.'),
