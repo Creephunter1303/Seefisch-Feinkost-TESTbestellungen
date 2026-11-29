@@ -48,7 +48,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
 - Desktop-Ansicht (Computer, ab 0.8.0): Entwurf C3 „Ruhige Tage" (`design-vorlage/desktop/entwuerfe.html`, von Max gewählt) in
   `ansichten/desktop.js`. Nur wenn `app.istDesktop()`: Media-Query `(min-width: 1400px) and (hover: hover) and (pointer: fine)`
   (Tablets/Handys: Touch-Hauptzeiger, iPad Pro quer = 1366 px) UND Einstellung `sf_desktop_ansicht` (Standard AUS = Tablet-Ansicht, Einschalten nur mit Admin-PIN `ziel: 'desktop'`; Schalter nur am
-  Computer sichtbar). Mitte und Marktliste links nur Märkte MIT Bestellungen. Links Woche Di–Sa als Karten (nur gewählter Tag zeigt Märkte), Mitte Tag (`inhaltBauen` aus `liste.js`),
+  Computer sichtbar). Mitte nur Märkte MIT Bestellungen; links unter dem gewählten Tag alle Märkte des Tages (ohne Bestellung „–“). Links Woche Di–Sa als Karten (nur gewählter Tag zeigt Märkte), Mitte Tag (`inhaltBauen` aus `liste.js`),
   rechts Detail (`detailPanel`, `app.detailOeffnen`/`detailSchliessen`; Tageswechsel schließt es). Hintergründe abgestuft
   (Leiste #E3E8EE, Mitte #F1F4F7, Detail weiße Karte). Tasten ← → Tag, Esc, ⌘F. Spalten-Scroll bleibt beim Neuzeichnen (`data-scroll`).
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
