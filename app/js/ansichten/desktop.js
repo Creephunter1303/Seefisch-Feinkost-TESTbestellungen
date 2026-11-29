@@ -35,16 +35,11 @@ export function desktopZeichnen(app) {
 
 // ---------- Kopf ----------
 
-/**
- * Gelbes Hinweisband wie am Tablet, aber der Knopf „Zurück zu …" steht direkt hinter dem Text
- * (nicht ganz rechts) – und das ganze Band ist anklickbar (Wunsch von Max).
- */
+/** Gelbes Hinweisband wie am Tablet, aber der Knopf „Zurück zu …" steht direkt hinter dem Text (nicht ganz rechts). */
 function bandNahe(app) {
   const band = hinweisband(app);
   band.classList.add('d-band');
   band.querySelector('.platzhalter')?.remove();
-  const knopf = band.querySelector('button');
-  band.addEventListener('click', (e) => { if (knopf && !e.target.closest('button')) knopf.click(); });
   return band;
 }
 
