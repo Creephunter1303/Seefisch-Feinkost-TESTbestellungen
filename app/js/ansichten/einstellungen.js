@@ -72,7 +72,12 @@ export function einstellungenZeichnen(app) {
         schalter('Erledigte Bestellungen einklappen', [
           'An: Abgeholte und stornierte Zettel stehen als eine Zeile „… anzeigen“ unter dem Markt. Aus: Sie bleiben als grüne und rote Zettel sichtbar.',
           'Gilt nur für dieses Tablet und bleibt gespeichert.',
-        ], app.erledigteEinklappen(), () => { app.erledigteEinklappenSetzen(!app.erledigteEinklappen()); app.render(); })),
+        ], app.erledigteEinklappen(), () => { app.erledigteEinklappenSetzen(!app.erledigteEinklappen()); app.render(); }),
+        // Nur am Computer sichtbar (breites Fenster + Maus) – Tablets bekommen die Desktop-Ansicht nie.
+        app.desktopMoeglich() && schalter('Computer-Ansicht (Woche · Tag · Detail)', [
+          'An: Links die Woche, in der Mitte der gewählte Tag, rechts die angeklickte Bestellung. Aus: dieselbe Ansicht wie auf dem Tablet.',
+          'Erscheint nur am Computer mit breitem Fenster. Gilt nur für dieses Gerät.',
+        ], app.desktopErlaubt(), () => { app.desktopErlaubtSetzen(!app.desktopErlaubt()); app.render(); })),
 
       abschnitt('Verbindung',
         h('p', null, z.fehler ? '⚠ Letzte Aktualisierung fehlgeschlagen: ' + z.fehler : 'Verbindung in Ordnung.'),

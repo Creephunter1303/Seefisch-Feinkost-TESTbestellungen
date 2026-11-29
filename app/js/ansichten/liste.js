@@ -41,32 +41,32 @@ export function listenInhaltErneuern(app) {
 // ---------- Wochen-Logik ----------
 
 /** Montag der Woche, die die Leiste für diesen Tag zeigt – sonntags schon die nächste Woche. */
-function anzeigeWoche(t) {
+export function anzeigeWoche(t) {
   return wochentag(t) === 0 ? plusTage(t, 1) : wochenstart(t);
 }
 
 /** Die fünf festen Tage Di–Sa einer Woche (Montag übergeben). */
-function festeTage(montag) {
+export function festeTage(montag) {
   return [1, 2, 3, 4, 5].map((i) => plusTage(montag, i));
 }
 
 /** Erste und letzte Woche, durch die man wischen kann (aktuelle Woche … Woche, in der der Vorlauf endet). */
-function wochenGrenzen() {
+export function wochenGrenzen() {
   const heute = heuteIso();
   return { erste: anzeigeWoche(heute), letzte: wochenstart(plusTage(heute, VORLAUF_TAGE)) };
 }
 
-function andereWoche(app) {
+export function andereWoche(app) {
   return anzeigeWoche(app.zustand.tag) !== wochenGrenzen().erste;
 }
 
-function tageMitBestellung(app) {
+export function tageMitBestellung(app) {
   const z = app.zustand;
   return new Set(fuerAnsicht(app.bestellungen(), z.konfig, z.ansicht).map((b) => b.datum));
 }
 
 /** Antippbar: nicht vorbei und in der Ansicht ein Markt (oder schon Bestellungen) an dem Tag. */
-function waehlbar(app, t, mitBestellung) {
+export function waehlbar(app, t, mitBestellung) {
   return t >= heuteIso() && (mitBestellung.has(t) || maerkteAmTag(app.zustand.konfig, app.zustand.ansicht, t).length > 0);
 }
 
@@ -74,7 +74,7 @@ function waehlbar(app, t, mitBestellung) {
  * Gewählter Tag hat in der Ansicht nichts (Montag, Sonntag, Tag ohne Markt, Ansicht gewechselt) →
  * der erste kommende Tag der angezeigten Woche mit Markt. Hat die Woche keinen: so lassen (Leer-Hinweis).
  */
-function tagAnpassen(app) {
+export function tagAnpassen(app) {
   const z = app.zustand;
   if (!z.konfig || z.zeitraum !== 'tag') return;
   const mitBestellung = tageMitBestellung(app);
@@ -84,7 +84,7 @@ function tagAnpassen(app) {
 }
 
 /** Woche wechseln: derselbe Wochentag, wenn dort ein Markt ist, sonst der erste Tag mit Markt. */
-function wocheWechseln(app, richtung) {
+export function wocheWechseln(app, richtung) {
   const z = app.zustand;
   const g = wochenGrenzen();
   const neu = plusTage(anzeigeWoche(z.tag), 7 * richtung);
@@ -128,7 +128,7 @@ function tagWischenEinrichten(el, app) {
   }, { passive: true });
 }
 
-function tagWechseln(app, richtung) {
+export function tagWechseln(app, richtung) {
   const z = app.zustand;
   const heute = heuteIso();
   const max = plusTage(heute, VORLAUF_TAGE);
@@ -171,7 +171,7 @@ function kopfZeile(app) {
  * Gelbes Hinweisband im klebenden Kopf – wenn die Ansicht von der Standard-Ansicht abweicht und/oder
  * eine andere als die aktuelle Woche angezeigt wird. Der Knopf setzt beides zurück (Ansicht, Woche, Tag).
  */
-function hinweisband(app) {
+export function hinweisband(app) {
   const z = app.zustand;
   const heute = heuteIso();
   const fremd = app.istVoruebergehend();
@@ -348,7 +348,7 @@ function suchLeiste(app) {
 
 // ---------- Inhalt ----------
 
-function inhaltBauen(app) {
+export function inhaltBauen(app) {
   const z = app.zustand;
   if (!z.konfig) return [h('div', { class: 'leer' }, 'Bestellungen werden geladen …')];
   const alle = app.bestellungen();

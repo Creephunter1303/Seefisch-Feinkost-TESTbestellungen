@@ -151,6 +151,8 @@ export function paketMarke(app, b) {
 
 /** Zettel-Inhalt mit Paketspalte links (falls eingeschaltet); sonst unverändert. */
 function mitPaket(app, b, attrs, ...kinder) {
+  // Desktop: die rechts geöffnete Bestellung ist in der Liste markiert (Blau = aktive Auswahl).
+  if (app.istDesktop() && app.zustand.bildschirm === 'liste' && app.zustand.detailId === b.id) attrs = { ...attrs, class: attrs.class + ' gewaehlt' };
   const marke = paketMarke(app, b);
   if (!marke) return h('article', attrs, ...kinder);
   return h('article', { ...attrs, class: attrs.class + ' mit-paket' }, marke, h('div', { class: 'paket-rest' }, ...kinder));
@@ -163,7 +165,7 @@ export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
       type: 'button',
       class: 'zettel-oben ' + klasse,
       'aria-label': 'Bestellung von ' + b.kunde + ' öffnen',
-      onclick: () => app.navigieren('detail', { detailId: b.id, detailStorno: null }),
+      onclick: () => app.detailOeffnen(b.id),
     }, ...kinder)
     : h('div', { class: 'zettel-oben ' + klasse }, ...kinder));
 
@@ -188,7 +190,7 @@ export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
  * Kontakt selbst steht nur in der Detailansicht – Zettel antippen.
  */
 export function zettelSchlicht(app, b) {
-  const oeffnen = () => app.navigieren('detail', { detailId: b.id, detailStorno: null });
+  const oeffnen = () => app.detailOeffnen(b.id);
   const kontakt = b.kontakt && b.kontakt.trim();
   return mitPaket(app, b, { class: 'zettel-s', onclick: oeffnen },
     h('button', { type: 'button', class: 'ware', 'aria-label': 'Bestellung von ' + b.kunde + ' öffnen: ' + b.bestellung }, b.bestellung),

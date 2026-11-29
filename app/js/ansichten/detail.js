@@ -22,41 +22,67 @@ export function detailZeichnen(app) {
           h('button', { type: 'button', class: 'knopf', onclick: () => app.zurueck() }, 'Zurück zur Übersicht'))));
   }
 
-  const rel = relativerTag(b.datum);
-  const zeile = (label, wert, klein = false) => wert && h('div', { class: 'detail-zeile' + (klein ? ' klein' : '') },
-    h('span', { class: 'detail-label' }, label), h('span', null, wert));
-
   return h('div', { class: 'bs' },
     app.istDemo && demoStreifen(),
     unterKopf(app, 'Bestellung'),
     h('div', { class: 'inhalt schmal' },
       h('div', { class: 'detail-markt' }, marktKopf(app, b.markt, { tag: b.datum })),
-      zettelDetail(app, b),
-      abweichendHinweis(app, b),
-      h('div', { class: 'karte detail-info' },
-        zeile('Abholung', datumVoll(b.datum) + (rel ? ' · ' + rel : '')),
-        zeile('Kontakt', b.kontakt ? kontaktText(b.kontakt) : 'keine Angabe'),
-        zeile('Kommentar', b.kommentar || 'kein Kommentar'),
-        app.paketAn() && zeile('Paket', b.paket !== '' && b.paket !== undefined && b.paket !== null
-          ? 'Nr. ' + b.paket + (b.paketVon ? ' · eingetragen von ' + b.paketVon : '') : 'noch keine Nummer'),
-        zeile('Aufgenommen', b.erfasstVon && b.erfasstVon + (b.erfasstAm ? ', ' + zeitpunktText(b.erfasstAm) : ''), true),
-        zeile('Geändert', b.geaendertVon && b.geaendertVon + (b.geaendertAm ? ', ' + zeitpunktText(b.geaendertAm) : ''), true),
-        zeile('Bestell-Nr.', b.id, true)),
+      detailTeile(app, b)));
+}
 
-      b.status !== 'storniert' && h('div', { class: 'detail-aktionen' },
-        b.status === 'offen' && abgeholtKnopf(app, b, { breit: true }),
-        h('button', {
-          type: 'button', class: 'knopf breit',
-          onclick: () => app.navigieren('formular', { formular: formularBearbeitenStarten(app, b) }),
-        }, icon('stift', { groesse: 22 }), 'Bearbeiten')),
+/**
+ * Rechte Spalte der Desktop-Ansicht: die angeklickte Bestellung (gleicher Inhalt wie die Detailseite)
+ * oder ein ruhiger Hinweis, solange nichts gewählt ist.
+ */
+export function detailPanel(app) {
+  const b = app.zustand.detailId && app.bestellungFinden(app.zustand.detailId);
+  if (!b) {
+    return h('div', { class: 'd-detail-leer' },
+      icon('sprechblase', { groesse: 32, strich: 1.8 }),
+      h('p', null, 'Bestellung anklicken,', h('br'), 'um hier alle Angaben zu sehen.'));
+  }
+  return [
+    h('div', { class: 'd-detail-kopf' },
+      marktKopf(app, b.markt, { tag: b.datum, klein: true }),
+      h('button', { type: 'button', class: 'd-schliessen', 'aria-label': 'Detail schließen (Esc)', onclick: () => app.detailSchliessen() },
+        icon('kreuz', { groesse: 20, strich: 2.5 }))),
+    detailTeile(app, b),
+  ];
+}
 
-      b.status !== 'storniert' && stornoBereich(app, b)));
+function detailTeile(app, b) {
+  const rel = relativerTag(b.datum);
+  const zeile = (label, wert, klein = false) => wert && h('div', { class: 'detail-zeile' + (klein ? ' klein' : '') },
+    h('span', { class: 'detail-label' }, label), h('span', null, wert));
+  return [
+    zettelDetail(app, b),
+    abweichendHinweis(app, b),
+    h('div', { class: 'karte detail-info' },
+      zeile('Abholung', datumVoll(b.datum) + (rel ? ' · ' + rel : '')),
+      zeile('Kontakt', b.kontakt ? kontaktText(b.kontakt) : 'keine Angabe'),
+      zeile('Kommentar', b.kommentar || 'kein Kommentar'),
+      app.paketAn() && zeile('Paket', b.paket !== '' && b.paket !== undefined && b.paket !== null
+        ? 'Nr. ' + b.paket + (b.paketVon ? ' · eingetragen von ' + b.paketVon : '') : 'noch keine Nummer'),
+      zeile('Aufgenommen', b.erfasstVon && b.erfasstVon + (b.erfasstAm ? ', ' + zeitpunktText(b.erfasstAm) : ''), true),
+      zeile('Geändert', b.geaendertVon && b.geaendertVon + (b.geaendertAm ? ', ' + zeitpunktText(b.geaendertAm) : ''), true),
+      zeile('Bestell-Nr.', b.id, true)),
+
+    b.status !== 'storniert' && h('div', { class: 'detail-aktionen' },
+      b.status === 'offen' && abgeholtKnopf(app, b, { breit: true }),
+      h('button', {
+        type: 'button', class: 'knopf breit',
+        onclick: () => app.navigieren('formular', { formular: formularBearbeitenStarten(app, b) }),
+      }, icon('stift', { groesse: 22 }), 'Bearbeiten')),
+
+    b.status !== 'storniert' && stornoBereich(app, b),
+  ];
 }
 
 /** Der Zettel wie in der Übersicht – hier nicht antippbar, „Rückgängig" bleibt auf dem Zettel. */
 function zettelDetail(app, b) {
   const z = zettel(app, b, { mitAktion: false, antippbar: false });
   z.classList.add('detail');
+  z.classList.remove('gewaehlt');
   return z;
 }
 
@@ -97,7 +123,8 @@ async function stornieren(app, b, s) {
   try {
     await app.stornieren(b.id, s.name);
     z.detailStorno = null;
-    app.zurueck();
+    // Desktop: Detail steht rechts neben der Liste – dort bleiben (Zettel wird rot).
+    if (z.bildschirm === 'liste') app.render(); else app.zurueck();
     toast('Bestellung von ' + b.kunde + ' storniert.');
   } catch (e) {
     s.sendet = false;

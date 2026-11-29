@@ -920,3 +920,84 @@ textarea.eingabe.link-feld { min-height: 96px; font-size: 16px; word-break: brea
   background: #6D28D9; color: #FFFFFF; font: 700 13px/1 "Barlow Condensed", sans-serif;
   letter-spacing: .08em; text-transform: uppercase; padding: 3px 12px 5px; border-radius: 0 0 8px 8px;
 }
+
+/* ---------- Desktop-Ansicht (Computer, Entwurf C3 „Ruhige Tage") ----------
+   Nur wenn app.istDesktop(): Fenster ≥ 1400 px UND Maus/Trackpad (main.js). Tablets sehen sie nie.
+   Hierarchie: Kopf weiß (oben), Wochenleiste zurückgenommen, Mitte hell mit weißen Zetteln,
+   Detail als schwebende weiße Karte. */
+.bs-desktop { --abstand-rand: 28px; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; background: #F1F4F7; }
+.bs-desktop .d-kopf { position: relative; padding: 12px 28px; gap: 10px; box-shadow: 0 1px 0 var(--kopf-linie), 0 2px 8px rgba(17, 24, 39, .06); }
+.bs-desktop .d-kopf .kopf-zeile > * { flex-shrink: 0; }
+.bs-desktop .d-kopf .platzhalter { flex-shrink: 1; }
+.bs-desktop .d-kopf .hinweisband { margin: 0 -28px -12px; }
+.d-kw { display: flex; align-items: center; gap: 8px; margin-left: 8px; }
+.d-kw-text { font-family: var(--schrift-schmal); font-weight: 700; font-size: 30px; color: var(--blau); letter-spacing: .02em; min-width: 76px; text-align: center; }
+.d-pfeil { width: 48px; height: 48px; border-radius: 10px; background: var(--sekundaer); color: var(--sekundaer-text); display: flex; align-items: center; justify-content: center; }
+.d-pfeil:hover:not(:disabled) { background: var(--blau-aktiv); color: var(--blau); }
+.d-pfeil:disabled { opacity: .35; cursor: default; }
+.d-suche { width: 340px; height: 52px; border-radius: 10px; background: var(--tag-normal); box-shadow: inset 0 0 0 1px var(--kopf-linie); display: flex; align-items: center; gap: 10px; padding: 0 12px 0 14px; color: var(--text-3); cursor: text; }
+.d-suche:focus-within { background: var(--flaeche); box-shadow: inset 0 0 0 2px var(--blau-aktiv-rand); }
+.d-suche-feld { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; font: inherit; font-size: 17px; color: var(--text); outline: none; }
+.d-suche kbd { font: 13px var(--schrift); padding: 2px 6px; border-radius: 4px; background: var(--flaeche); box-shadow: inset 0 0 0 1px var(--kopf-linie); white-space: nowrap; }
+.d-neu { height: 56px; padding: 0 24px; border-radius: var(--radius-primaer); background: var(--blau); color: #fff; font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.d-neu:hover { background: #0E4A7C; }
+
+.d-bereiche { flex: 1; min-height: 0; display: grid; grid-template-columns: 280px minmax(0, 1fr) 380px; }
+@media (min-width: 1900px) { .d-bereiche { grid-template-columns: 400px minmax(0, 1fr) 540px; } }
+
+/* Woche links */
+.d-woche { background: #E3E8EE; padding: 18px 14px 24px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.d-woche-titel { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-3); padding: 0 6px 4px; }
+.d-tag { position: relative; flex-shrink: 0; background: #F9FAFB; border-radius: 12px; box-shadow: 0 1px 2px rgba(17, 24, 39, .06); }
+.d-tag-kopf { width: 100%; min-height: 64px; display: flex; align-items: center; gap: 14px; padding: 12px 16px; text-align: left; border-radius: 12px; }
+button.d-tag-kopf:hover { background: rgba(11, 61, 102, .04); }
+.d-datum { display: flex; flex-direction: column; align-items: center; width: 48px; flex-shrink: 0; }
+.d-datum .nr { font-family: var(--schrift-schmal); font-weight: 700; font-size: 34px; line-height: 1; color: var(--text-2); }
+.d-datum .mon { font-size: 12px; font-weight: 600; letter-spacing: .08em; color: var(--text-3); }
+.d-name { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.d-name b { font-family: var(--schrift-schmal); font-weight: 700; font-size: 24px; line-height: 1.05; color: var(--text); }
+.d-name span { font-size: 14px; color: var(--text-3); }
+.d-zahl { display: flex; flex-direction: column; align-items: flex-end; flex-shrink: 0; }
+.d-zahl b { font-family: var(--schrift-schmal); font-weight: 700; font-size: 32px; line-height: 1; color: var(--blau); }
+.d-zahl span { font-size: 13px; font-weight: 600; color: var(--blau); }
+.d-zahl.null b, .d-zahl.null span { color: var(--text-3); font-weight: 500; }
+.d-tag.aktiv { background: var(--flaeche); box-shadow: inset 0 0 0 3px var(--blau-aktiv-rand), 0 4px 14px rgba(11, 61, 102, .14); }
+.d-tag.aktiv button.d-tag-kopf:hover { background: transparent; }
+.d-tag.aktiv .d-name b, .d-tag.aktiv .d-datum .nr { color: var(--blau); }
+.d-tag.aus { opacity: .5; box-shadow: none; }
+.d-faehnchen { position: absolute; top: -8px; left: 16px; z-index: 1; background: var(--blau); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .06em; padding: 2px 7px; border-radius: 4px; }
+.d-maerkte { list-style: none; margin: 0 14px 0 16px; padding: 6px 0 10px; border-top: 1px solid rgba(63, 72, 86, .15); }
+.d-maerkte button { width: 100%; display: flex; gap: 8px; padding: 7px 6px; border-radius: 6px; font-size: 15px; color: var(--text-3); text-align: left; }
+.d-maerkte button:hover { background: var(--tag-normal); }
+.d-maerkte button span:last-child { margin-left: auto; white-space: nowrap; }
+.d-maerkte button.offen { color: var(--text-2); }
+.d-maerkte button.offen span:last-child { color: var(--blau); font-weight: 600; }
+
+/* Mitte: gewählter Tag */
+.d-mitte { overflow-y: auto; padding: 20px 28px 48px; display: flex; flex-direction: column; gap: var(--abstand-zettel); }
+.d-mitte .markt-v3 { padding-bottom: 8px; border-bottom: 2px solid #CBD5E0; margin-bottom: 2px; }
+.d-mitte .raster + .markt-v3, .d-mitte .markt-v3 + .markt-v3 { margin-top: 20px; }
+.d-mitte .raster { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+.bs-desktop .paket-spalte { width: 80px; }
+.bs-desktop .paket-nr { font-size: 52px; }
+.bs-desktop .paket-nr.ohne-nr { font-size: 32px; }
+.bs-desktop .zettel-s .ware { font-size: 24px; padding: 10px 14px; margin: 8px 8px 0; width: calc(100% - 16px); }
+.bs-desktop .zettel-s .unten { padding: 6px 8px 8px 16px; }
+.bs-desktop .zettel-s .kunde { font-size: 18px; }
+.bs-desktop .zettel-s .hinweis { font-size: 15px; }
+.bs-desktop .zettel-s:hover { box-shadow: 0 8px 22px rgba(11, 61, 102, .2); }
+.bs-desktop .zettel-s.gewaehlt, .bs-desktop .zettel.gewaehlt { border-color: var(--blau); box-shadow: 0 0 0 3px var(--blau-auswahl-rand), 0 6px 16px rgba(11, 61, 102, .14); }
+
+/* Detail rechts: schwebende Karte */
+.d-detail-rand { min-height: 0; display: flex; padding: 18px 18px 18px 0; }
+.d-detail { flex: 1; min-width: 0; overflow-y: auto; background: var(--flaeche); border-radius: 14px; box-shadow: 0 8px 28px rgba(17, 24, 39, .14), 0 0 0 1px var(--kopf-linie); padding: 16px 20px 24px; }
+.d-detail-kopf { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.d-detail-kopf .markt-v3 { flex: 1; min-width: 0; }
+.d-schliessen { width: 44px; height: 44px; flex-shrink: 0; border-radius: 10px; background: var(--sekundaer); color: var(--sekundaer-text); display: flex; align-items: center; justify-content: center; }
+.d-schliessen:hover { background: var(--blau-aktiv); color: var(--blau); }
+.d-detail .karte { background: transparent; box-shadow: none; border: 0; padding: 0; margin: 14px 0 0; }
+.d-detail .detail-zeile { font-size: 16px; }
+.d-detail .detail-zeile.klein { font-size: 14px; }
+.d-detail .storno-bereich { margin-top: 28px; }
+.d-detail-leer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-3); text-align: center; font-size: 17px; line-height: 1.4; }
+.bs-desktop .rueckgaengig { min-width: 124px; padding: 0 10px; font-size: 16px; }

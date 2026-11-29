@@ -45,6 +45,12 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   (von Max gewählt): `paketMarke()`/`mitPaket()` = eigene Spalte links über die ganze Zettelhöhe, „PAKET" + Zahl 64 px,
   neutral dunkelblau (keine Signalfarbe); ohne Nummer nur an freigeschalteten Tablets „PAKET +" (Klasse `ohne-nr` –
   nicht `leer`, die ist belegt). Suche findet die Nummer genau (nur bei Ja).
+- Desktop-Ansicht (Computer, ab 0.8.0): Entwurf C3 „Ruhige Tage" (`design-vorlage/desktop/entwuerfe.html`, von Max gewählt) in
+  `ansichten/desktop.js`. Nur wenn `app.istDesktop()`: Media-Query `(min-width: 1400px) and (hover: hover) and (pointer: fine)`
+  (Tablets/Handys: Touch-Hauptzeiger, iPad Pro quer = 1366 px) UND Einstellung `sf_desktop_ansicht` (Standard an, Schalter nur am
+  Computer sichtbar). Links Woche Di–Sa als Karten (nur gewählter Tag zeigt Märkte), Mitte Tag (`inhaltBauen` aus `liste.js`),
+  rechts Detail (`detailPanel`, `app.detailOeffnen`/`detailSchliessen`; Tageswechsel schließt es). Hintergründe abgestuft
+  (Leiste #E3E8EE, Mitte #F1F4F7, Detail weiße Karte). Tasten ← → Tag, Esc, ⌘F. Spalten-Scroll bleibt beim Neuzeichnen (`data-scroll`).
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
 - **Testumgebung (`docs/testumgebung.md`) – verbindlicher Ablauf:** Jede Änderung zuerst nur `git push test main`
   (Repo `Seefisch-Feinkost-TESTbestellungen`, Remote `test`) und geänderten `Code.gs` von Max nur in die Test-Tabelle

@@ -16,6 +16,7 @@ import { bestaetigungZeichnen } from './ansichten/bestaetigung.js';
 import { einstellungenZeichnen } from './ansichten/einstellungen.js';
 import { einrichtungZeichnen } from './ansichten/einrichtung.js';
 import { overlayZeichnen } from './ansichten/overlays.js';
+import { desktopZeichnen, desktopTastenEinrichten } from './ansichten/desktop.js';
 import { linkEinfuegen } from './ansichten/link-einfuegen.js';
 
 const AKTUALISIEREN_MS = 3 * 60 * 1000; // Daten automatisch alle 3 Minuten holen
@@ -197,6 +198,34 @@ function ansichtLaden() {
 }
 
 // Erledigte Bestellungen pro Markt einklappen (Einstellung pro Tablet, Standard: an).
+// ---------- Desktop-Ansicht (Computer) ----------
+// Nur bei breitem Fenster UND Maus/Trackpad als Hauptzeiger. Tablets und Handys melden einen
+// Touch-Hauptzeiger („pointer: coarse", „hover: none") – auch das große iPad im Querformat
+// (1366 px) bleibt so sicher bei der Tablet-Ansicht. Zusätzlich pro Gerät abschaltbar.
+const DESKTOP = window.matchMedia('(min-width: 1400px) and (hover: hover) and (pointer: fine)');
+app.desktopMoeglich = () => DESKTOP.matches;
+app.desktopErlaubt = () => lesen('desktop_ansicht', true) !== false;
+app.desktopErlaubtSetzen = (an) => schreiben('desktop_ansicht', !!an);
+app.istDesktop = () => DESKTOP.matches && app.desktopErlaubt();
+DESKTOP.addEventListener('change', () => render());
+
+/** Bestellung öffnen: am Computer rechts neben der Liste, sonst als eigene Seite. */
+app.detailOeffnen = function (id) {
+  if (app.istDesktop() && zustand.bildschirm === 'liste') {
+    zustand.detailId = id;
+    zustand.detailStorno = null;
+    render();
+  } else {
+    app.navigieren('detail', { detailId: id, detailStorno: null });
+  }
+};
+
+app.detailSchliessen = function () {
+  zustand.detailId = null;
+  zustand.detailStorno = null;
+  render();
+};
+
 app.erledigteEinklappen = () => lesen('erledigte_einklappen', true) !== false;
 app.erledigteEinklappenSetzen = (an) => schreiben('erledigte_einklappen', !!an);
 
@@ -230,6 +259,7 @@ app.einrichtungAbschliessen = function (a) {
 // ---------- Zeitraum ----------
 
 app.tagSetzen = function (t) {
+  if (t !== zustand.tag && app.istDesktop()) { zustand.detailId = null; zustand.detailStorno = null; }  // Detail gehört zum alten Tag
   zustand.tag = t;
   zustand.nachOben = true;
   if (zustand.bildschirm === 'liste') render();
@@ -461,7 +491,7 @@ window.addEventListener('popstate', (e) => {
 // ---------- Zeichnen ----------
 
 const BILDSCHIRME = {
-  liste: listeZeichnen,
+  liste: (a) => (a.istDesktop() ? desktopZeichnen(a) : listeZeichnen(a)),
   formular: formularZeichnen,
   detail: detailZeichnen,
   bestaetigung: bestaetigungZeichnen,
@@ -474,11 +504,20 @@ function render() {
   if (!zustand.konfig || !zustand.bereit) return;
   const gleicherBildschirm = wurzel.dataset.bildschirm === zustand.bildschirm;
   const scroll = window.scrollY;
+  // Desktop: Spalten scrollen einzeln – ihre Position beim Neuzeichnen behalten (z. B. nach „Abgeholt").
+  const spalten = {};
+  wurzel.querySelectorAll('[data-scroll]').forEach((el) => { spalten[el.dataset.scroll] = el.scrollTop; });
   wurzel.replaceChildren((BILDSCHIRME[zustand.bildschirm] || listeZeichnen)(app));
   wurzel.dataset.bildschirm = zustand.bildschirm;
   if (zustand.nachOben) window.scrollTo(0, 0);
   else if (gleicherBildschirm) window.scrollTo(0, scroll);
   else window.scrollTo(0, zustand.bildschirm === 'liste' ? zustand.listenScroll : 0);
+  wurzel.querySelectorAll('[data-scroll]').forEach((el) => {
+    const alt = spalten[el.dataset.scroll];
+    if (alt === undefined || !gleicherBildschirm) return;
+    if (zustand.nachOben && el.dataset.scroll === 'mitte') return;   // anderer Tag → oben anfangen
+    el.scrollTop = alt;
+  });
   zustand.nachOben = false;
   overlayZeichnen_();
   app.statusZeichnen();
@@ -543,6 +582,7 @@ async function start() {
   if (!letzter || !letzter.konfig) { bildschirmBeimStart(); render(); }
 
   app.warteschlange.planen();
+  desktopTastenEinrichten(app);
   setInterval(() => { if (document.visibilityState === 'visible') app.aktualisieren(); }, AKTUALISIEREN_MS);
   setInterval(tagwechselPruefen, 30000);
   document.addEventListener('visibilitychange', () => {
