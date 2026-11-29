@@ -64,12 +64,33 @@ function ansichtBlatt(app) {
 
 // ---------- Admin-PIN ----------
 // o.ziel: 'standard' (Standard-Ansicht ändern, Vorgabe), 'abmelden' (Tablet von der Tabelle trennen)
-// oder 'paket' (Paketnummern auf diesem Tablet eintragen erlauben)
+// oder eine Freischaltung pro Gerät aus FREISCHALTEN (Paketnummern eintragen, Computer-Ansicht, Erledigte einklappen)
+
+const FREISCHALTEN = {
+  paket: {
+    titel: 'Paketnummern freischalten',
+    hinweis: 'Admin-PIN eingeben, damit an diesem Tablet Paketnummern eingetragen werden können.',
+    setzen: (app) => app.paketEintragenSetzen(true),
+    meldung: '📦 Paketnummern eintragen ist auf diesem Tablet freigeschaltet.',
+  },
+  desktop: {
+    titel: 'Computer-Ansicht einschalten',
+    hinweis: 'Admin-PIN eingeben, um an diesem Computer die Ansicht „Woche · Tag · Detail" einzuschalten.',
+    setzen: (app) => app.desktopErlaubtSetzen(true),
+    meldung: 'Computer-Ansicht ist an diesem Gerät eingeschaltet.',
+  },
+  einklappen: {
+    titel: 'Erledigte einklappen',
+    hinweis: 'Admin-PIN eingeben, um an diesem Gerät abgeholte und stornierte Bestellungen einzuklappen.',
+    setzen: (app) => app.erledigteEinklappenSetzen(true),
+    meldung: 'Erledigte Bestellungen werden an diesem Gerät eingeklappt.',
+  },
+};
 
 function pinBlatt(app) {
   const o = app.zustand.overlay;
   const abmelden = o.ziel === 'abmelden';
-  const paket = o.ziel === 'paket';
+  const frei = FREISCHALTEN[o.ziel];
   if (o.pin === undefined) o.pin = '';
   const neu = () => app.overlayNeuZeichnen();
   const tippen = (ziffer) => {
@@ -83,11 +104,11 @@ function pinBlatt(app) {
         .then((ok) => {
           o.prueft = false;
           if (ok && abmelden) { verbindungTrennen(); location.reload(); return; }
-          if (ok && paket) {
-            app.paketEintragenSetzen(true);
+          if (ok && frei) {
+            frei.setzen(app);
             app.overlaySchliessen();
             app.render();
-            toast('📦 Paketnummern eintragen ist auf diesem Tablet freigeschaltet.');
+            toast(frei.meldung);
             return;
           }
           if (ok) { app.overlayOeffnen('standard', {}, { ersetzen: true }); return; }
@@ -107,9 +128,9 @@ function pinBlatt(app) {
   };
   const ziffer = (zf) => h('button', { type: 'button', class: 'pin-taste', onclick: () => tippen(zf) }, zf);
   return [
-    blattKopf(app, abmelden ? 'Tablet abmelden' : paket ? 'Paketnummern freischalten' : 'Admin-PIN eingeben'),
+    blattKopf(app, abmelden ? 'Tablet abmelden' : frei ? frei.titel : 'Admin-PIN eingeben'),
     abmelden ? abmeldenHinweis(app)
-      : h('p', { class: 'hinweis-text' }, paket ? 'Admin-PIN eingeben, damit an diesem Tablet Paketnummern eingetragen werden können.' : 'Nur für die Grundeinstellung des Tablets.'),
+      : h('p', { class: 'hinweis-text' }, frei ? frei.hinweis : 'Nur für die Grundeinstellung des Tablets.'),
     h('div', { class: 'pin-punkte', 'aria-label': o.pin.length + ' von 4 Ziffern' },
       [0, 1, 2, 3].map((i) => h('span', { class: 'pin-punkt' + (i < o.pin.length ? ' voll' : '') }))),
     o.prueft && h('p', { class: 'pin-status' }, 'Wird geprüft …'),

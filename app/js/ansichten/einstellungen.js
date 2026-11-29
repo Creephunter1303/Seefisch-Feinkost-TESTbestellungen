@@ -71,13 +71,14 @@ export function einstellungenZeichnen(app) {
       abschnitt('Anzeige',
         schalter('Erledigte Bestellungen einklappen', [
           'An: Abgeholte und stornierte Zettel stehen als eine Zeile „… anzeigen“ unter dem Markt. Aus: Sie bleiben als grüne und rote Zettel sichtbar.',
-          'Gilt nur für dieses Tablet und bleibt gespeichert.',
-        ], app.erledigteEinklappen(), () => { app.erledigteEinklappenSetzen(!app.erledigteEinklappen()); app.render(); }),
+          'Gilt nur für dieses Gerät und bleibt gespeichert.',
+          'Einschalten nur mit Admin-PIN, Ausschalten jederzeit.',
+        ], app.erledigteEinklappen(), () => mitPin(app, 'einklappen', app.erledigteEinklappen(), app.erledigteEinklappenSetzen)),
         // Nur am Computer sichtbar (breites Fenster + Maus) – Tablets bekommen die Desktop-Ansicht nie.
         app.desktopMoeglich() && schalter('Computer-Ansicht (Woche · Tag · Detail)', [
           'An: Links die Woche, in der Mitte der gewählte Tag, rechts die angeklickte Bestellung. Aus: dieselbe Ansicht wie auf dem Tablet.',
-          'Erscheint nur am Computer mit breitem Fenster. Gilt nur für dieses Gerät.',
-        ], app.desktopErlaubt(), () => { app.desktopErlaubtSetzen(!app.desktopErlaubt()); app.render(); })),
+          'Erscheint nur am Computer mit breitem Fenster. Gilt nur für dieses Gerät. Einschalten nur mit Admin-PIN.',
+        ], app.desktopErlaubt(), () => mitPin(app, 'desktop', app.desktopErlaubt(), app.desktopErlaubtSetzen))),
 
       abschnitt('Verbindung',
         h('p', null, z.fehler ? '⚠ Letzte Aktualisierung fehlgeschlagen: ' + z.fehler : 'Verbindung in Ordnung.'),
@@ -107,6 +108,12 @@ export function einstellungenZeichnen(app) {
       abschnitt('Über diese App',
         h('p', null, 'Seefisch-Feinkost · Bestellungen · Version ' + APP_VERSION + (app.istDemo ? ' (Prototyp)' : '') + (TEST ? ' · TESTVERSION' : '')),
         h('p', { class: 'hinweis-text' }, 'Geräte-Kennung: ' + geraeteId()))));
+}
+
+/** Schalter, die nur mit Admin-PIN eingeschaltet werden dürfen: Ausschalten sofort, Einschalten über die PIN-Abfrage. */
+function mitPin(app, ziel, istAn, setzen) {
+  if (istAn) { setzen(false); app.render(); return; }
+  app.overlayOeffnen('pin', { ziel });
 }
 
 /** Nur sichtbar, wenn der Schalter „Paketnummern" in der Tabelle an ist. Freischalten mit Admin-PIN, Ausschalten ohne. */

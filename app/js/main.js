@@ -197,14 +197,13 @@ function ansichtLaden() {
   return zustand.standard;
 }
 
-// Erledigte Bestellungen pro Markt einklappen (Einstellung pro Tablet, Standard: an).
 // ---------- Desktop-Ansicht (Computer) ----------
 // Nur bei breitem Fenster UND Maus/Trackpad als Hauptzeiger. Tablets und Handys melden einen
 // Touch-Hauptzeiger („pointer: coarse", „hover: none") – auch das große iPad im Querformat
-// (1366 px) bleibt so sicher bei der Tablet-Ansicht. Zusätzlich pro Gerät abschaltbar.
+// (1366 px) bleibt so sicher bei der Tablet-Ansicht. Zusätzlich pro Gerät mit Admin-PIN einzuschalten.
 const DESKTOP = window.matchMedia('(min-width: 1400px) and (hover: hover) and (pointer: fine)');
 app.desktopMoeglich = () => DESKTOP.matches;
-app.desktopErlaubt = () => lesen('desktop_ansicht', true) !== false;
+app.desktopErlaubt = () => lesen('desktop_ansicht', false) === true;   // Standard: Tablet-Ansicht; Einschalten nur mit Admin-PIN
 app.desktopErlaubtSetzen = (an) => schreiben('desktop_ansicht', !!an);
 app.istDesktop = () => DESKTOP.matches && app.desktopErlaubt();
 DESKTOP.addEventListener('change', () => render());
@@ -226,7 +225,8 @@ app.detailSchliessen = function () {
   render();
 };
 
-app.erledigteEinklappen = () => lesen('erledigte_einklappen', true) !== false;
+// Erledigte Bestellungen pro Markt einklappen (pro Gerät, Standard: aus = ausgeklappt; Einschalten nur mit Admin-PIN).
+app.erledigteEinklappen = () => lesen('erledigte_einklappen', false) === true;
 app.erledigteEinklappenSetzen = (an) => schreiben('erledigte_einklappen', !!an);
 
 app.istVoruebergehend = () => !!zustand.standard && !!zustand.ansicht && !ansichtGleich(zustand.standard, zustand.ansicht);

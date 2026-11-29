@@ -427,10 +427,12 @@ function tagBauen(app, liste) {
   const tag = z.tag;
   const amTag = liste.filter((b) => b.datum === tag);
   const maerkte = maerkteAmTag(z.konfig, z.ansicht, tag);
+  // Computer-Ansicht: nur Märkte mit Bestellungen (die Woche links nennt den Tag schon). Tablet: alle Märkte des Tages.
+  const nurMitBestellung = app.istDesktop();
   if (!amTag.length) {
-    return [...maerkte.map((m) => marktKopf(app, m.name, { tag })), leerTag(app, liste, tag, maerkte, wocheOhneMarkt(app, tag))];
+    return [...(nurMitBestellung ? [] : maerkte.map((m) => marktKopf(app, m.name, { tag }))), leerTag(app, liste, tag, maerkte, wocheOhneMarkt(app, tag))];
   }
-  return marktGruppen(app, amTag, maerkte);
+  return marktGruppen(app, amTag, nurMitBestellung ? [] : maerkte);
 }
 
 /** Die angezeigte Woche hat in der Ansicht gar keinen Markttag mehr → Titel für den Leer-Hinweis, sonst null. */

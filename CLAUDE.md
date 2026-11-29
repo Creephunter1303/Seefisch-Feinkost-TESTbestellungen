@@ -47,8 +47,8 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   nicht `leer`, die ist belegt). Suche findet die Nummer genau (nur bei Ja).
 - Desktop-Ansicht (Computer, ab 0.8.0): Entwurf C3 „Ruhige Tage" (`design-vorlage/desktop/entwuerfe.html`, von Max gewählt) in
   `ansichten/desktop.js`. Nur wenn `app.istDesktop()`: Media-Query `(min-width: 1400px) and (hover: hover) and (pointer: fine)`
-  (Tablets/Handys: Touch-Hauptzeiger, iPad Pro quer = 1366 px) UND Einstellung `sf_desktop_ansicht` (Standard an, Schalter nur am
-  Computer sichtbar). Links Woche Di–Sa als Karten (nur gewählter Tag zeigt Märkte), Mitte Tag (`inhaltBauen` aus `liste.js`),
+  (Tablets/Handys: Touch-Hauptzeiger, iPad Pro quer = 1366 px) UND Einstellung `sf_desktop_ansicht` (Standard AUS = Tablet-Ansicht, Einschalten nur mit Admin-PIN `ziel: 'desktop'`; Schalter nur am
+  Computer sichtbar). Mitte und Marktliste links nur Märkte MIT Bestellungen. Links Woche Di–Sa als Karten (nur gewählter Tag zeigt Märkte), Mitte Tag (`inhaltBauen` aus `liste.js`),
   rechts Detail (`detailPanel`, `app.detailOeffnen`/`detailSchliessen`; Tageswechsel schließt es). Hintergründe abgestuft
   (Leiste #E3E8EE, Mitte #F1F4F7, Detail weiße Karte). Tasten ← → Tag, Esc, ⌘F. Spalten-Scroll bleibt beim Neuzeichnen (`data-scroll`).
 - `docs/` – Anleitungen für Max, Deutsch, Klick für Klick.
@@ -102,7 +102,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   „⏳ wird gesendet", rechts `.haken` „Abgeholt?". Kontakt-Text nur in der Detailansicht.
   `.kontakt-icon` fehlt in vorlage.css → Maße aus F6-hochformat.png (Kreis 30 px).
 - Erledigtes pro Markt: Einstellung „Erledigte Bestellungen einklappen" (Einstellungen → Anzeige,
-  `sf_erledigte_einklappen`, Standard AN, pro Tablet, ohne PIN). AN → eine Zeile `.eingeklappt`
+  `sf_erledigte_einklappen`, Standard AUS = ausgeklappt, pro Gerät; Einschalten nur mit Admin-PIN (`pin`-Overlay `ziel: 'einklappen'`), Ausschalten frei). AN → eine Zeile `.eingeklappt`
   „● 1 abgeholt ● 1 storniert anzeigen", Aufklappen pro Markt+Tag bis Neuladen/Tageswechsel.
   In der Suche immer ausgeklappt. Unterseiten (Formular, Detail, Bestätigung) noch im alten Zettel-Stil.
 - Formular, Abholtag: immer Wochentag (nicht „Morgen"), Fähnchen „HEUTE" bzw. „DIESE WOCHE" (blau)

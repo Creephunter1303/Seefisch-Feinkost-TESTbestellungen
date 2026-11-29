@@ -1001,3 +1001,4 @@ button.d-tag-kopf:hover { background: rgba(11, 61, 102, .04); }
 .d-detail .storno-bereich { margin-top: 28px; }
 .d-detail-leer { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: var(--text-3); text-align: center; font-size: 17px; line-height: 1.4; }
 .bs-desktop .rueckgaengig { min-width: 124px; padding: 0 10px; font-size: 16px; }
+.d-maerkte:empty { display: none; }

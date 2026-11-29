@@ -128,7 +128,8 @@ function tagKarte(app, t, amTag, mitBestellung) {
       'aria-label': (t === heute ? 'Heute, ' : '') + datumLang(t) + ', ' + offen + ' offen',
       onclick: () => { app.zeitraumSetzen('tag'); app.tagSetzen(t); },
     }, kopf),
-    aktiv && namen.length > 0 && h('ul', { class: 'd-maerkte' }, namen.map((name) => {
+    // Nur Märkte, bei denen wirklich etwas bestellt ist (Wunsch von Max).
+    aktiv && h('ul', { class: 'd-maerkte' }, namen.filter((name) => amTag.some((b) => b.markt === name)).map((name) => {
       const n = amTag.filter((b) => b.markt === name && b.status === 'offen').length;
       return h('li', null, h('button', {
         type: 'button', class: n ? 'offen' : '', onclick: () => zumMarkt(name),
