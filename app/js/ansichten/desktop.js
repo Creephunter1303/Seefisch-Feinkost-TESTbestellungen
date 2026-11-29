@@ -25,7 +25,7 @@ export function desktopZeichnen(app) {
     app.istDemo && demoStreifen(),
     h('header', { class: 'kopf d-kopf' },
       kopfZeile(app),
-      (app.istVoruebergehend() || andereWoche(app)) && hinweisband(app)),
+      (app.istVoruebergehend() || andereWoche(app)) && bandNahe(app)),
     h('div', { class: 'd-bereiche' },
       h('nav', { class: 'd-woche', 'data-scroll': 'woche', 'aria-label': 'Woche' }, wochenSpalte(app)),
       h('main', { class: 'd-mitte', id: 'listen-inhalt', 'data-scroll': 'mitte' }, inhaltBauen(app)),
@@ -34,6 +34,19 @@ export function desktopZeichnen(app) {
 }
 
 // ---------- Kopf ----------
+
+/**
+ * Gelbes Hinweisband wie am Tablet, aber der Knopf „Zurück zu …" steht direkt hinter dem Text
+ * (nicht ganz rechts) – und das ganze Band ist anklickbar (Wunsch von Max).
+ */
+function bandNahe(app) {
+  const band = hinweisband(app);
+  band.classList.add('d-band');
+  band.querySelector('.platzhalter')?.remove();
+  const knopf = band.querySelector('button');
+  band.addEventListener('click', (e) => { if (knopf && !e.target.closest('button')) knopf.click(); });
+  return band;
+}
 
 function kopfZeile(app) {
   const z = app.zustand;
