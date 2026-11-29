@@ -8,6 +8,8 @@
 //   statusSetzen({ id, status, zeit })        → { bestellung, warnung? }   status: 'abgeholt' | 'offen'
 //   paketSetzen({ id, paket, mitarbeiter })   → { bestellung, doppelt? }   paket: 1–999 oder '' (entfernen); Bestellung trägt paketVon
 //   pinPruefen(pin)                           → true | false
+//   dauerSetzen({ id, an, pin })              → { bestellung, weitere? }   Dauerbestellung ein/aus (Admin-PIN, prüft das Backend);
+//                                               weitere = beim Beenden mitbeendete Folgebestellungen. Bestellungen tragen `dauer` (true/false).
 //
 // konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug, ausfall: ['JJJJ-MM-TT'], zusatz: [...] }], mitarbeiter: [...] }
 //   konfig.paketnummern = Schalter „Paketnummern" aus dem Blatt „Einstellungen" (fehlt bei älterem Backend = aus).

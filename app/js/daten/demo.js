@@ -190,6 +190,17 @@ export class DemoDaten {
     return { bestellung: kopie(b), doppelt: doppelt.length ? doppelt : undefined };
   }
 
+  /** Prototyp: nur das Merkmal setzen – das nächtliche Kopieren macht erst das echte Backend. */
+  async dauerSetzen({ id, an, pin }) {
+    await this._netz();
+    if (pin !== DEMO_PIN) throw new Serverfehler('Falsche Admin-PIN – Dauerbestellung nicht geändert.');
+    const d = this._daten();
+    const b = this._finden(d, id);
+    b.dauer = an === true;
+    schreiben(DATEN, d);
+    return { bestellung: kopie(b) };
+  }
+
   async pinPruefen(pin) {
     await this._netz();
     return pin === DEMO_PIN;

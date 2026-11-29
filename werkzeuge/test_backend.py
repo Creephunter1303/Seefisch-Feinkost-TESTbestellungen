@@ -6,7 +6,9 @@ Dann in der App (python3 werkzeuge/server.py) öffnen:
   http://127.0.0.1:8765/#api=http%3A%2F%2F127.0.0.1%3A8766%2F&k=TESTSCHLUESSEL-NUR-LOKAL
 Daten liegen nur im Speicher. Admin-PIN: 4711. Tablet „Seico".
 Schalter „Paketnummern" umschalten: http://127.0.0.1:8766/?paket=an  bzw.  ?paket=aus
+Nachtlauf der Dauerbestellungen sofort ausführen: http://127.0.0.1:8766/?dauer=nachziehen
 """
+import random
 import datetime as dt
 import hashlib
 import http.server
@@ -41,7 +43,8 @@ def heute():
 def leer(id_, **felder):
     b = {"id": id_, "datum": "", "markt": "", "kunde": "", "bestellung": "", "kontakt": "", "kommentar": "",
          "status": "offen", "erfasstVon": "", "erfasstAm": jetzt(), "erfasstUeber": "", "geaendertVon": "",
-         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": "", "paketVon": ""}
+         "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": "", "paketVon": "",
+         "dauer": False, "folge": ""}
     b.update(felder)
     return b
 
@@ -72,6 +75,25 @@ def pruefen(a):
         raise ValueError("Das Datum passt nicht zu den Markttagen.")
     if d < dt.date.today():
         raise ValueError("Das Datum liegt in der Vergangenheit.")
+
+
+def dauer_nachziehen():
+    """Wie dauerNachziehen_ in Code.gs: Abholtag heute oder früher, noch keine Folgebestellung → Kopie eine Woche später."""
+    n = 0
+    for b in list(BESTELLUNGEN.values()):
+        if not b.get("dauer") or b.get("folge") or b["datum"] > heute():
+            continue
+        d = dt.date.fromisoformat(b["datum"]) + dt.timedelta(days=7)
+        while d < dt.date.today():
+            d += dt.timedelta(days=7)
+        id_ = "B-" + "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(8))
+        BESTELLUNGEN[id_] = leer(id_, datum=d.isoformat(), markt=b["markt"], kunde=b["kunde"], bestellung=b["bestellung"],
+                                 kontakt=b["kontakt"], kommentar=b["kommentar"], erfasstVon="Dauerbestellung",
+                                 erfasstUeber="Dauerbestellung", dauer=True)
+        b["folge"] = id_
+        PROTOKOLL.append(("Dauerbestellung angelegt", id_, "aus " + b["id"]))
+        n += 1
+    return n
 
 
 def bearbeiten(a):
@@ -119,6 +141,24 @@ def bearbeiten(a):
             if b["status"] == "storniert":
                 b.update(storniertVon="", storniertAm="")
             b.update(status=a["status"], abgeholtAm=(a.get("zeit") or jetzt()) if a["status"] == "abgeholt" else "")
+        elif aktion == "dauer":
+            if a.get("pin") != PIN:
+                raise ValueError("Falsche Admin-PIN – Dauerbestellung nicht geändert.")
+            an = a.get("an") is True
+            b["dauer"] = an
+            weitere = []
+            folge = b.get("folge")
+            while not an and folge and folge in BESTELLUNGEN:
+                f = BESTELLUNGEN[folge]
+                if f.get("dauer"):
+                    f["dauer"] = False
+                    weitere.append(f)
+                folge = f.get("folge")
+            PROTOKOLL.append(("Dauerbestellung " + ("eingerichtet" if an else "beendet"), b["id"], tablet))
+            antwort = {"ok": True, "bestellung": b}
+            if weitere:
+                antwort["weitere"] = weitere
+            return antwort
         elif aktion == "paket":
             if not KONFIG["paketnummern"]:
                 raise ValueError("Paketnummern sind gerade ausgeschaltet (Tabelle, Blatt „Einstellungen“).")
@@ -158,6 +198,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if "paket=an" in self.path or "paket=aus" in self.path:
             KONFIG["paketnummern"] = "paket=an" in self.path
+        if "dauer=nachziehen" in self.path:
+            PROTOKOLL.append(("Nachtlauf", "", "%d Dauerbestellung(en) angelegt" % dauer_nachziehen()))
         self._antworten({"paketnummern": KONFIG["paketnummern"], **{"ok": True, "info": "Test-Backend läuft", "protokoll": PROTOKOLL[-20:]}})
 
     def do_POST(self):

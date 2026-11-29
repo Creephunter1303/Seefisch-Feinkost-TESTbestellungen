@@ -158,6 +158,14 @@ function mitPaket(app, b, attrs, ...kinder) {
   return h('article', { ...attrs, class: attrs.class + ' mit-paket' }, marke, h('div', { class: 'paket-rest' }, ...kinder));
 }
 
+/** Dauerbestellung: kleiner oranger Kringelpfeil oben rechts im Bestell-Feld (Wunsch von Max, kein Text). */
+function ware(tag, attrs, b) {
+  if (!b.dauer) return h(tag, attrs, b.bestellung);
+  return h(tag, { ...attrs, class: attrs.class + ' mit-dauer' }, b.bestellung,
+    h('span', { class: 'dauer-marke', title: 'Dauerbestellung (jede Woche)', 'aria-label': 'Dauerbestellung', role: 'img' },
+      icon('wiederholen', { groesse: 28, strich: 2.8 })));
+}
+
 /** Zettel einer Bestellung – drei Typen: offen (weiß, blau), abgeholt (grün), storniert (rot). */
 export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
   const oben = (klasse, ...kinder) => (antippbar
@@ -172,7 +180,7 @@ export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
   if (b.status === 'offen') {
     const infos = [b.kontakt && kontaktText(b.kontakt), b.kommentar && '„' + b.kommentar + '“'].filter(Boolean);
     return mitPaket(app, b, { class: 'zettel offen' },
-      oben('', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde)),
+      oben('', ware('span', { class: 'ware' }, b), h('span', { class: 'kunde' }, b.kunde)),
       mitAktion && h('div', { class: 'fuss' },
         h('div', { class: 'infos' },
           infos.length ? infos.map((t) => h('span', null, t)) : h('span', null, 'Keine weiteren Angaben'),
@@ -180,7 +188,7 @@ export function zettel(app, b, { mitAktion = true, antippbar = true } = {}) {
         abgeholtKnopf(app, b)));
   }
   return mitPaket(app, b, { class: 'zettel ' + b.status },
-    oben('kopfteil', h('span', { class: 'ware' }, b.bestellung), h('span', { class: 'kunde' }, b.kunde)),
+    oben('kopfteil', ware('span', { class: 'ware' }, b), h('span', { class: 'kunde' }, b.kunde)),
     statusZeile(app, b));
 }
 
@@ -193,7 +201,7 @@ export function zettelSchlicht(app, b) {
   const oeffnen = () => app.detailOeffnen(b.id);
   const kontakt = b.kontakt && b.kontakt.trim();
   return mitPaket(app, b, { class: 'zettel-s', onclick: oeffnen },
-    h('button', { type: 'button', class: 'ware', 'aria-label': 'Bestellung von ' + b.kunde + ' öffnen: ' + b.bestellung }, b.bestellung),
+    ware('button', { type: 'button', class: 'ware', 'aria-label': 'Bestellung von ' + b.kunde + ' öffnen: ' + b.bestellung + (b.dauer ? ' (Dauerbestellung)' : '') }, b),
     h('div', { class: 'unten' },
       h('div', { class: 'wer' },
         h('span', { class: 'kunde' }, b.kunde,

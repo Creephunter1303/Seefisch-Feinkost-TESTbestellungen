@@ -45,6 +45,15 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   (von Max gewählt): `paketMarke()`/`mitPaket()` = eigene Spalte links über die ganze Zettelhöhe, „PAKET" + Zahl 64 px,
   neutral dunkelblau (keine Signalfarbe); ohne Nummer nur an freigeschalteten Tablets „PAKET +" (Klasse `ohne-nr` –
   nicht `leer`, die ist belegt). Suche findet die Nummer genau (nur bei Ja).
+- Dauerbestellung (ab 0.9.0, nur „jede Woche"): Spalten X „Dauerbestellung" (`DAUER_TEXT`, `istDauer_`: enthält „Woche") und
+  Y „Folgebestellung" (Bestell-ID der Kopie; gefüllt = nie wieder kopieren). Kopiert wird NUR nachts im Auslöser
+  `nachtsArchivieren` (vor dem Archiv, `dauerNachziehen_`): Abholtag ≤ heute und Y leer → Zeile +7 Tage (Ausfall am üblichen
+  Wochentag → +7 weiter, nie vor heute), Status egal, Mitarbeiter „Dauerbestellung", Kalender vorgemerkt, ohne Paket.
+  Menü „Dauerbestellungen jetzt nachziehen". Aktion `dauer` {id, an, pin} – Admin-PIN prüft das Backend; Beenden leert X
+  auch bei den Folgebestellungen der Kette (`weitere`). App: Bestellung trägt `dauer`; oranger Kringelpfeil (`icon('wiederholen')`,
+  `--dauer`, `.dauer-marke`) oben rechts in `.ware` (Wunsch von Max, kein Text); Detail: Zeile „Dauerbestellung" + grauer
+  Textlink `.dauer-link` ganz unten → `pin`-Overlay `ziel: 'dauer'` → Overlay `dauer` (Einrichten/Beenden). Formular bleibt
+  unverändert (Mitarbeiter sollen es nicht sehen). Nur online (keine Warteschlange).
 - Desktop-Ansicht (Computer, ab 0.8.0): Entwurf C3 „Ruhige Tage" (`design-vorlage/desktop/entwuerfe.html`, von Max gewählt) in
   `ansichten/desktop.js`. Nur wenn `app.istDesktop()`: Media-Query `(min-width: 1400px) and (hover: hover) and (pointer: fine)`
   (Tablets/Handys: Touch-Hauptzeiger, iPad Pro quer = 1366 px) UND Einstellung `sf_desktop_ansicht` (Standard AUS = Tablet-Ansicht, Einschalten nur mit Admin-PIN `ziel: 'desktop'`; Schalter nur am

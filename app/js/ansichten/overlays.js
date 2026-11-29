@@ -9,7 +9,7 @@ import { verbindungTrennen } from '../daten/index.js';
 
 export function overlayZeichnen(app) {
   const o = app.zustand.overlay;
-  const baue = { ansicht: ansichtBlatt, pin: pinBlatt, standard: standardBlatt, paket: paketBlatt }[o.name];
+  const baue = { ansicht: ansichtBlatt, pin: pinBlatt, standard: standardBlatt, paket: paketBlatt, dauer: dauerBlatt }[o.name];
   const blatt = h('div', { class: 'blatt', role: 'dialog', 'aria-modal': 'true' }, baue ? baue(app) : null);
   const hintergrund = h('div', { class: 'overlay-hintergrund' }, blatt);
   hintergrund.addEventListener('click', (e) => { if (e.target === hintergrund) app.overlaySchliessen(); });
@@ -104,6 +104,8 @@ function pinBlatt(app) {
         .then((ok) => {
           o.prueft = false;
           if (ok && abmelden) { verbindungTrennen(); location.reload(); return; }
+          // Dauerbestellung: PIN geht mit, das Backend prüft sie beim Speichern noch einmal selbst.
+          if (ok && o.ziel === 'dauer') { app.overlayOeffnen('dauer', { id: o.id, pin: o.pin }, { ersetzen: true }); return; }
           if (ok && frei) {
             frei.setzen(app);
             app.overlaySchliessen();
@@ -128,9 +130,11 @@ function pinBlatt(app) {
   };
   const ziffer = (zf) => h('button', { type: 'button', class: 'pin-taste', onclick: () => tippen(zf) }, zf);
   return [
-    blattKopf(app, abmelden ? 'Tablet abmelden' : frei ? frei.titel : 'Admin-PIN eingeben'),
+    blattKopf(app, abmelden ? 'Tablet abmelden' : frei ? frei.titel : o.ziel === 'dauer' ? 'Dauerbestellung' : 'Admin-PIN eingeben'),
     abmelden ? abmeldenHinweis(app)
-      : h('p', { class: 'hinweis-text' }, frei ? frei.hinweis : 'Nur für die Grundeinstellung des Tablets.'),
+      : h('p', { class: 'hinweis-text' }, frei ? frei.hinweis
+        : o.ziel === 'dauer' ? 'Admin-PIN eingeben, um diese Bestellung als Dauerbestellung einzurichten oder zu beenden.'
+          : 'Nur für die Grundeinstellung des Tablets.'),
     h('div', { class: 'pin-punkte', 'aria-label': o.pin.length + ' von 4 Ziffern' },
       [0, 1, 2, 3].map((i) => h('span', { class: 'pin-punkt' + (i < o.pin.length ? ' voll' : '') }))),
     o.prueft && h('p', { class: 'pin-status' }, 'Wird geprüft …'),
@@ -151,6 +155,40 @@ function abmeldenHinweis(app) {
       'Beispieldaten, bis es mit dem Einrichtungs-Link neu eingerichtet wird.'),
     n > 0 && h('div', { class: 'meldung fehler' },
       '⚠ ' + n + (n === 1 ? ' Änderung ist' : ' Änderungen sind') + ' noch nicht gesendet und ginge' + (n === 1 ? '' : 'n') + ' verloren.'),
+  ];
+}
+
+// ---------- Dauerbestellung (nach richtiger PIN) ----------
+
+function dauerBlatt(app) {
+  const o = app.zustand.overlay;
+  const b = app.bestellungFinden(o.id);
+  if (!b) return [blattKopf(app, 'Dauerbestellung'), h('p', { class: 'hinweis-text' }, 'Diese Bestellung ist nicht mehr in der Übersicht.')];
+  const an = !b.dauer;
+  const speichern = async () => {
+    o.sendet = true;
+    o.fehler = null;
+    app.overlayNeuZeichnen();
+    try {
+      await app.dauerSetzen(b.id, an, o.pin);
+      app.overlaySchliessen();
+      toast(an ? 'Dauerbestellung eingerichtet: ' + b.kunde + ' – jede Woche' : 'Dauerbestellung beendet: ' + b.kunde);
+    } catch (e) {
+      o.sendet = false;
+      o.fehler = '⚠ Nicht gespeichert: ' + e.message;
+      app.overlayNeuZeichnen();
+    }
+  };
+  return [
+    blattKopf(app, 'Dauerbestellung'),
+    h('p', { class: 'dauer-wer' }, b.kunde + ' · ' + b.markt, h('br'), h('b', null, b.bestellung)),
+    h('p', { class: 'hinweis-text' }, an
+      ? 'Jede Woche am Abholtag wird nachts automatisch die Bestellung für die Woche darauf angelegt – egal ob abgeholt oder nicht.'
+      : 'Es werden keine weiteren Wochen mehr angelegt. Schon angelegte Bestellungen bleiben stehen und lassen sich bei Bedarf stornieren.'),
+    o.fehler && h('div', { class: 'meldung fehler', role: 'alert' }, o.fehler),
+    h('button', { type: 'button', class: 'knopf breit ' + (an ? 'dauer-knopf' : 'rot-umriss'), disabled: !!o.sendet, onclick: speichern },
+      an && h('span', { class: 'dauer-marke-inline' }, icon('wiederholen', { groesse: 24, strich: 2.8 })),
+      o.sendet ? 'Wird gespeichert …' : an ? 'Jede Woche wiederholen' : 'Dauerbestellung beenden'),
   ];
 }
 

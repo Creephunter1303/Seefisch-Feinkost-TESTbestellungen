@@ -168,6 +168,30 @@ Einschalten wieder da.
   „Paketnummer entfernt") mit Mitarbeiter und Tablet.
 - Von Hand in der Tabelle eintragen geht auch – nur ganze Zahlen von 1 bis 999 werden angezeigt.
 
+## Dauerbestellung (jede Woche)
+
+Ein Kunde holt jede Woche dasselbe ab? Dann wird seine Bestellung zur **Dauerbestellung** – das darf nur, wer die
+Admin-PIN kennt.
+
+**Einrichten in der App:**
+1. Bestellung antippen (Detailansicht) → ganz unten den grauen Textlink **„🔒 Dauerbestellung …"** antippen.
+2. Admin-PIN eingeben → **„Jede Woche wiederholen"**.
+3. Auf dem Zettel steht jetzt oben rechts im blauen Feld ein **oranger Kringelpfeil**.
+
+**Was dann passiert:** Nachts um 3 Uhr am Abholtag legt die Tabelle die Bestellung für **eine Woche später** an –
+egal ob sie abgeholt, offen oder storniert ist. Gleicher Markt, Kunde, Ware, Kontakt und Kommentar; als Mitarbeiter
+steht „Dauerbestellung". Fällt der Markt an dem Tag aus (Blatt „Sondertermine"), nimmt sie den Termin eine Woche später.
+
+- **Diese Woche kommt der Kunde nicht:** die eine Bestellung ganz normal stornieren – die nächste Woche kommt trotzdem.
+- **Ändern** (z. B. andere Ware): die neueste Bestellung bearbeiten – ab da wird der neue Stand kopiert.
+- **Beenden:** Detailansicht → **„Dauerbestellung …"** → PIN → **„Dauerbestellung beenden"**. Schon angelegte
+  Bestellungen bleiben stehen (bei Bedarf stornieren).
+- In der Tabelle (Blatt „Bestellungen", ganz rechts): Spalte **„Dauerbestellung"** = „jede Woche" (leer = normale
+  Bestellung), Spalte **„Folgebestellung"** = Bestell-ID der schon angelegten nächsten Woche. Steht dort etwas, wird
+  nichts mehr kopiert – so entsteht nichts doppelt. Von Hand „jede Woche" eintragen geht auch.
+- Sofort statt nachts: Menü **Bestell-App → Dauerbestellungen jetzt nachziehen**.
+- Jeder Schritt steht im Blatt **„Protokoll"** („Dauerbestellung eingerichtet", „… angelegt", „… beendet").
+
 ## Wenn ich später neuen Code schicke
 
 1. Code wie in Schritt 1 ersetzen und **Speichern**.

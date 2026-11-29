@@ -27,7 +27,7 @@ const SP = {
   ZEIT: 1, MITARBEITER: 2, MARKT: 3, DATUM: 4, KUNDE: 5, BESTELLUNG: 6, KONTAKT: 7, KOMMENTAR: 8,
   EVENT: 9, GERAET: 10, BROWSER: 11, ID: 12, STATUS: 13, GEAENDERT_AM: 14, GEAENDERT_VON: 15,
   STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20, KALENDER: 21,
-  PAKET: 22, PAKET_VON: 23,
+  PAKET: 22, PAKET_VON: 23, DAUER: 24, FOLGE: 25,
 };
 
 const KOPF_BESTELLUNGEN = [
@@ -35,7 +35,7 @@ const KOPF_BESTELLUNGEN = [
   'Kalender-Event-ID', 'Geräte-ID', 'Browser (User-Agent)', 'Bestell-ID', 'Status',
   'Zuletzt geändert am', 'Zuletzt geändert von', 'Storniert am', 'Storniert von',
   'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)', 'Kalender-Abgleich',
-  'Paketnummer', 'Paketnummer von',
+  'Paketnummer', 'Paketnummer von', 'Dauerbestellung', 'Folgebestellung',
 ];
 
 const KOPF_PROTOKOLL = ['Zeitstempel', 'Bestell-ID', 'Aktion', 'Mitarbeiter', 'Details', 'Geräte-ID', 'Browser (User-Agent)', 'Tablet'];
@@ -56,6 +56,10 @@ const WOCHENTAGE = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
 const MAX_VORLAUF_TAGE = 70;              // die App bietet 62 Tage an, etwas Puffer
 const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 };
 const PAKET_MAX = 999;
+// Dauerbestellung: Spalte X „Dauerbestellung" = DAUER_TEXT (leer = normale Bestellung), Spalte Y „Folgebestellung" = Bestell-ID
+// der Kopie für die Woche darauf (leer = noch nicht angelegt). Kopiert wird nachts (Auslöser nachtsArchivieren).
+const DAUER_TEXT = 'jede Woche';
+const DAUER_MITARBEITER = 'Dauerbestellung';
 
 // Spalte „Kalender-Abgleich": Termine trägt ein Zeitauslöser jede Minute nach (spart Wartezeit beim Speichern).
 const KALENDER_WARTET = 'wartet';
@@ -80,6 +84,7 @@ function onOpen() {
     .addItem('Neuen Schlüssel für markiertes Tablet', 'neuerSchluessel')
     .addItem('Kalender jetzt abgleichen', 'kalenderJetztAbgleichen')
     .addItem('Alte Bestellungen jetzt archivieren', 'archivJetzt')
+    .addItem('Dauerbestellungen jetzt nachziehen', 'dauerJetzt')
     .addItem('Bestell-Mail testen (markierte Zeile, nur an mich)', 'bestellMailTesten')
     .addToUi();
 }
@@ -145,6 +150,7 @@ function anfrageBearbeiten_(a) {
       case 'status': return statusSetzen_(ss, tablet, a);
       case 'paket': return paketSetzen_(ss, tablet, a);
       case 'pin': return pinPruefen_(ss, a);
+      case 'dauer': return dauerSetzen_(ss, tablet, a);
       default: return { ok: false, fehler: 'Unbekannte Aktion: ' + a.aktion };
     }
   } catch (err) {
@@ -383,6 +389,158 @@ function paketSetzen_(ss, tablet, a) {
     messen_('protokoll');
   }
   return antwort;
+}
+
+// ================== Dauerbestellung ==================
+
+/** Steht in Spalte „Dauerbestellung" etwas mit „Woche" (auch von Hand getippt, z. B. „Jede Woche")? */
+function istDauer_(wert) {
+  return /woche/i.test(text_(wert));
+}
+
+/** Spalten X/Y fehlen noch (Skript eingefügt, „Einrichten / prüfen" nicht ausgeführt) → jetzt anlegen. */
+function dauerSpaltenSichern_(blatt) {
+  if (blatt.getMaxColumns() < SP.FOLGE || !text_(blatt.getRange(1, SP.FOLGE).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
+}
+
+/**
+ * Dauerbestellung einrichten (an: true) oder beenden – nur mit Admin-PIN (wird hier geprüft, nicht nur in der App).
+ * Beenden leert die Spalte auch bei schon angelegten Folgebestellungen (über „Folgebestellung" verkettet),
+ * damit die Kette wirklich endet. Angelegte Bestellungen bleiben stehen.
+ */
+function dauerSetzen_(ss, tablet, a) {
+  const pin = String(einstellungen_(ss)['Admin-PIN'] || '').trim();
+  if (!pin || String(a.pin || '') !== pin) throw abgelehnt_('Falsche Admin-PIN – Dauerbestellung nicht geändert.');
+  const id = String(a.id || '').trim();
+  const an = a.an === true;
+  const blatt = blattPflicht_(ss, BLATT.bestellungen);
+  dauerSpaltenSichern_(blatt);
+  messen_('konfig');
+
+  let werte, details;
+  const weitere = [];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const t = zeileFinden_(blatt, id);
+    messen_('suchen');
+    if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
+    werte = t.werte;
+    details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
+    zellenSetzen_(blatt, t.zeile, werte, SP.DAUER, [an ? DAUER_TEXT : '']);
+    if (!an) {
+      let folge = text_(werte[SP.FOLGE - 1]);
+      for (let i = 0; folge && i < 10; i++) {
+        const f = zeileFinden_(blatt, folge);
+        if (!f) break;
+        if (istDauer_(f.werte[SP.DAUER - 1])) {
+          zellenSetzen_(blatt, f.zeile, f.werte, SP.DAUER, ['']);
+          weitere.push(zeileZuBestellung_(f.werte));
+        }
+        folge = text_(f.werte[SP.FOLGE - 1]);
+      }
+    }
+    SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  messen_('schreiben');
+
+  protokoll_(ss, id, an ? 'Dauerbestellung eingerichtet' : 'Dauerbestellung beendet', 'Admin-PIN', details, a.geraet, tablet.name);
+  messen_('protokoll');
+  const antwort = { ok: true, bestellung: zeileZuBestellung_(werte) };
+  if (weitere.length) antwort.weitere = weitere;
+  return antwort;
+}
+
+/**
+ * Nachts (Auslöser nachtsArchivieren, ca. 3 Uhr): Jede Dauerbestellung, deren Abholtag heute oder früher ist und die
+ * noch keine Folgebestellung hat, wird für eine Woche später kopiert – egal ob abgeholt, offen oder storniert.
+ * Spalte „Folgebestellung" verhindert doppelte Kopien. → Anzahl neu angelegter Bestellungen.
+ */
+function dauerNachziehen_(ss) {
+  const blatt = ss.getSheetByName(BLATT.bestellungen);
+  if (!blatt || blatt.getMaxColumns() < SP.FOLGE) return 0;
+  const konfig = konfigLaden_(ss);
+  const heute = new Date();
+  heute.setHours(0, 0, 0, 0);
+  const kalender = kalenderMarke_(ss);
+  const neu = [];
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const letzte = blatt.getLastRow();
+    if (letzte < 2) return 0;
+    const werte = blatt.getRange(2, 1, letzte - 1, breite_(blatt)).getValues();
+    const ids = {};
+    werte.forEach((z) => { ids[text_(z[SP.ID - 1])] = true; });
+    const jetzt = new Date();
+    werte.forEach((z, i) => {
+      const altId = text_(z[SP.ID - 1]);
+      if (!altId || !istDauer_(z[SP.DAUER - 1]) || text_(z[SP.FOLGE - 1])) return;
+      const d = datumAusZelle_(z[SP.DATUM - 1]);
+      if (!d || d > heute) return;
+      const datum = dauerNaechsterTag_(konfig, text_(z[SP.MARKT - 1]), d, heute);
+      const id = bestellIdErzeugen_(ids);
+      const zeile = new Array(KOPF_BESTELLUNGEN.length).fill('');
+      zeile[SP.ZEIT - 1] = jetzt;
+      zeile[SP.MITARBEITER - 1] = DAUER_MITARBEITER;
+      zeile[SP.MARKT - 1] = z[SP.MARKT - 1];
+      zeile[SP.DATUM - 1] = datum;
+      zeile[SP.KUNDE - 1] = z[SP.KUNDE - 1];
+      zeile[SP.BESTELLUNG - 1] = z[SP.BESTELLUNG - 1];
+      zeile[SP.KONTAKT - 1] = z[SP.KONTAKT - 1];
+      zeile[SP.KOMMENTAR - 1] = z[SP.KOMMENTAR - 1];
+      zeile[SP.ID - 1] = id;
+      zeile[SP.STATUS - 1] = STATUS_TEXT.offen;
+      zeile[SP.ERFASST_UEBER - 1] = DAUER_MITARBEITER;
+      zeile[SP.KALENDER - 1] = kalender;
+      zeile[SP.DAUER - 1] = DAUER_TEXT;
+      blatt.getRange(i + 2, SP.FOLGE).setValue(id);
+      neu.push({ zeile: zeile, altId: altId });
+    });
+    neu.forEach((n) => blatt.appendRow(n.zeile));
+    if (neu.length) SpreadsheetApp.flush();
+  } finally {
+    lock.releaseLock();
+  }
+  neu.forEach((n) => {
+    const z = n.zeile;
+    protokoll_(ss, z[SP.ID - 1], 'Dauerbestellung angelegt', DAUER_MITARBEITER, kurz_(z[SP.KUNDE - 1], z[SP.MARKT - 1], z[SP.DATUM - 1]) + ' (aus ' + n.altId + ')', '', '');
+  });
+  return neu.length;
+}
+
+/**
+ * Abholtag der Kopie: eine Woche später (nie vor heute – falls der Auslöser einmal ausgefallen ist). Fällt der Markt an
+ * einem seiner üblichen Wochentage aus (Blatt „Sondertermine"), gleich eine weitere Woche später.
+ */
+function dauerNaechsterTag_(konfig, markt, d, heute) {
+  const t = new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7);
+  while (t < heute) t.setDate(t.getDate() + 7);
+  const m = konfig.maerkte.filter((x) => x.name === markt)[0];
+  for (let i = 0; m && i < 8 && m.tage.indexOf(t.getDay()) !== -1 && !marktFindetStatt_(m, t); i++) t.setDate(t.getDate() + 7);
+  return t;
+}
+
+/** Neue Bestell-ID im Format der App (B- + 8 Zeichen), die es in `ids` noch nicht gibt. */
+function bestellIdErzeugen_(ids) {
+  const zeichen = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let id;
+  do {
+    id = 'B-';
+    for (let i = 0; i < 8; i++) id += zeichen.charAt(Math.floor(Math.random() * zeichen.length));
+  } while (ids[id]);
+  ids[id] = true;
+  return id;
+}
+
+/** Menü: Dauerbestellungen sofort nachziehen (sonst nachts). */
+function dauerJetzt() {
+  const ss = tabelle_();
+  zwischenspeicherLeeren_();
+  const n = dauerNachziehen_(ss);
+  SpreadsheetApp.getUi().alert(n ? n + ' Dauerbestellung(en) für die Woche darauf angelegt.' : 'Keine Dauerbestellung fällig (Abholtag noch nicht erreicht oder Folgebestellung schon angelegt).');
 }
 
 function pinPruefen_(ss, a) {
@@ -642,6 +800,8 @@ function zeileZuBestellung_(z) {
     storniertAm: zeitText_(z[SP.STORNO_AM - 1]),
     paket: paketAusZelle_(z[SP.PAKET - 1]),
     paketVon: text_(z[SP.PAKET_VON - 1]),
+    dauer: istDauer_(z[SP.DAUER - 1]),
+    folge: text_(z[SP.FOLGE - 1]),
   };
 }
 
@@ -910,9 +1070,13 @@ function kalender_(e) {
 
 // ================== Archiv ==================
 
-/** Zeitauslöser (nachts um 3): alte Bestellungen verschieben – nur wenn in den Einstellungen eingeschaltet. */
+/**
+ * Zeitauslöser (nachts um 3): zuerst Dauerbestellungen für die Woche darauf anlegen, dann alte Bestellungen
+ * verschieben – Archiv nur, wenn in den Einstellungen eingeschaltet.
+ */
 function nachtsArchivieren() {
   const ss = tabelle_();
+  try { dauerNachziehen_(ss); } catch (err) { Logger.log('Dauerbestellungen: ' + err.message); }
   const tage = archivTage_(einstellungen_(ss));
   if (tage) archivieren_(ss, tage);
 }
@@ -1250,6 +1414,7 @@ function einrichten() {
   meldungen.push(ausloeserSichern_(ss));
   const tage = archivTage_(e);
   meldungen.push(tage ? 'Archiv: Bestellungen älter als ' + tage + ' Tage wandern nachts ins Blatt „Archiv".' : 'Archiv: aus.');
+  meldungen.push('Dauerbestellungen (Spalte X „' + KOPF_BESTELLUNGEN[SP.DAUER - 1] + '" = „' + DAUER_TEXT + '"): werden nachts um 3 für die Woche darauf kopiert.');
   zwischenspeicherLeeren_();
 
   const text = meldungen.join('\n');

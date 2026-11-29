@@ -443,6 +443,14 @@ app.stornieren = async function (id, mitarbeiter) {
 
 app.pinPruefen = (pin) => senden(dq.pinPruefen(pin));
 
+/** Dauerbestellung einrichten/beenden – nur online, PIN prüft das Backend. `weitere` = mitbeendete Folgebestellungen. */
+app.dauerSetzen = async function (id, an, pin) {
+  const r = await senden(dq.dauerSetzen({ id, an, pin, tablet: app.tabletName(), geraet: geraeteId() }));
+  (r.weitere || []).filter((x) => x.datum >= heuteIso()).forEach(einpflegen);
+  einpflegen(r.bestellung);
+  return r.bestellung;
+};
+
 // ---------- Navigation ----------
 // Jeder Bildschirm und jede Einblendung bekommt einen Eintrag in der Browser-Historie,
 // damit die Android-Zurück-Taste genau eine Ebene zurück geht.

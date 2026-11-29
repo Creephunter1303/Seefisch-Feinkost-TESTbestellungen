@@ -61,6 +61,7 @@ function detailTeile(app, b) {
       zeile('Abholung', datumVoll(b.datum) + (rel ? ' · ' + rel : '')),
       zeile('Kontakt', b.kontakt ? kontaktText(b.kontakt) : 'keine Angabe'),
       zeile('Kommentar', b.kommentar || 'kein Kommentar'),
+      b.dauer && zeile('Dauerbestellung', 'jede Woche'),
       app.paketAn() && zeile('Paket', b.paket !== '' && b.paket !== undefined && b.paket !== null
         ? 'Nr. ' + b.paket + (b.paketVon ? ' · eingetragen von ' + b.paketVon : '') : 'noch keine Nummer'),
       zeile('Aufgenommen', b.erfasstVon && b.erfasstVon + (b.erfasstAm ? ', ' + zeitpunktText(b.erfasstAm) : ''), true),
@@ -75,6 +76,12 @@ function detailTeile(app, b) {
       }, icon('stift', { groesse: 22 }), 'Bearbeiten')),
 
     b.status !== 'storniert' && stornoBereich(app, b),
+
+    // Selten gebraucht und nur für den Admin: unauffälliger Textlink ganz unten (Admin-PIN, dann Einrichten/Beenden).
+    (b.status === 'offen' || b.dauer) && h('button', {
+      type: 'button', class: 'dauer-link',
+      onclick: () => app.overlayOeffnen('pin', { ziel: 'dauer', id: b.id }),
+    }, icon('schloss', { groesse: 18, strich: 2.4 }), 'Dauerbestellung …'),
   ];
 }
 

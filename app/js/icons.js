@@ -24,6 +24,7 @@ const PFADE = {
   brief: '<rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/>',
   pfeilHoch: '<path d="M18 15l-6-6-6 6"/>',
   paket: '<path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8M7.5 5.5l9 5"/>',
+  wiederholen: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',   // Dauerbestellung (im Uhrzeigersinn – „Rückgängig" dreht andersherum)
   schloss: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
 };
 

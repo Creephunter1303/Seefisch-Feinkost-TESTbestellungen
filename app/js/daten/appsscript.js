@@ -87,6 +87,11 @@ export class AppsScriptDaten {
     return { bestellung: r.bestellung, doppelt: r.doppelt };
   }
 
+  async dauerSetzen({ id, an, pin, geraet }) {
+    const r = await this._senden('dauer', { id, an, pin, geraet });
+    return { bestellung: r.bestellung, weitere: r.weitere };
+  }
+
   async pinPruefen(pin) {
     const r = await this._senden('pin', { pin });
     if (!r.richtig && r.hinweis) throw new Serverfehler(r.hinweis);

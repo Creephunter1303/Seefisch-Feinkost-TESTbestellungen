@@ -288,6 +288,53 @@ r = post({ aktion: 'laden' });
 ok(r.bestellungen.filter((x) => x.id === 'B-SONDER02')[0].paket === 12, 'Laden liefert die Paketnummer');
 zSonder2[SP.PAKET - 1] = 'zwölf';
 ok(zeileZuBestellung_(zSonder2).paket === '', 'Tippfehler von Hand in der Spalte: als leer gelesen');
+// Dauerbestellung: Spalten X/Y, Aktion „dauer" nur mit Admin-PIN, nachts Kopie für die Woche darauf.
+ok(SHEETS['Bestellungen'].d[0][SP.DAUER - 1] === 'Dauerbestellung' && SHEETS['Bestellungen'].d[0][SP.FOLGE - 1] === 'Folgebestellung', 'Einrichten ergänzt Spalten X/Y „Dauerbestellung", „Folgebestellung"');
+const miD = tagMit(3, 1);
+r = post({ aktion: 'neu', id: 'B-DAUER001', mitarbeiter: 'Test-Anna', markt: 'Celle', datum: iso(miD), kunde: 'Dauerkunde', bestellung: '1 kg Matjes', kontakt: '0170', kommentar: 'immer' });
+ok(r.ok && r.bestellung.dauer === false && r.bestellung.folge === '', 'Neue Bestellung: keine Dauerbestellung');
+r = post({ aktion: 'dauer', id: 'B-DAUER001', an: true, pin: '1234' });
+ok(!r.ok && /Admin-PIN/.test(r.fehler), 'Dauer mit falscher PIN: abgelehnt');
+r = post({ aktion: 'dauer', id: 'B-DAUER001', an: true });
+ok(!r.ok, 'Dauer ohne PIN: abgelehnt');
+r = post({ aktion: 'dauer', id: 'B-DAUER001', an: true, pin: '4711' });
+const zD = () => b.d.filter((z) => z[SP.ID - 1] === 'B-DAUER001')[0];
+ok(r.ok && r.bestellung.dauer === true && zD()[SP.DAUER - 1] === 'jede Woche', 'Dauer mit PIN eingerichtet, Spalte X = „jede Woche"');
+ok(prot[prot.length - 1][2] === 'Dauerbestellung eingerichtet', 'Protokoll: Dauerbestellung eingerichtet');
+ok(dauerNachziehen_(SS) === 0, 'Abholtag in der Zukunft: noch nichts kopiert');
+const heuteD = new Date(); heuteD.setHours(0, 0, 0, 0);
+zD()[SP.DATUM - 1] = new Date(heuteD.getTime());
+const zeilenVorD = b.getLastRow();
+ok(dauerNachziehen_(SS) === 1 && b.getLastRow() === zeilenVorD + 1, 'Abholtag heute: eine Kopie angelegt (Status egal)');
+const kopie = b.d[b.getLastRow() - 1];
+const erwartet = dauerNaechsterTag_(konfigLaden_(SS), 'Celle', heuteD, heuteD);
+ok(/^B-[A-Z0-9]{8}$/.test(kopie[SP.ID - 1]) && zD()[SP.FOLGE - 1] === kopie[SP.ID - 1], 'Kopie hat eigene Bestell-ID, alte Zeile verweist darauf (Spalte Y)');
+ok(iso(kopie[SP.DATUM - 1]) === iso(erwartet) && (erwartet - heuteD) >= 7 * 86400000 - 3600000, 'Kopie eine Woche später: ' + iso(kopie[SP.DATUM - 1]));
+ok(kopie[SP.KUNDE - 1] === 'Dauerkunde' && kopie[SP.BESTELLUNG - 1] === '1 kg Matjes' && kopie[SP.KONTAKT - 1] === '0170' && kopie[SP.KOMMENTAR - 1] === 'immer', 'Kopie übernimmt Kunde, Ware, Kontakt, Kommentar');
+ok(kopie[SP.STATUS - 1] === 'Offen' && kopie[SP.MITARBEITER - 1] === 'Dauerbestellung' && kopie[SP.DAUER - 1] === 'jede Woche' && kopie[SP.KALENDER - 1] === 'wartet' && kopie[SP.PAKET - 1] === '', 'Kopie: offen, Mitarbeiter „Dauerbestellung", wieder Dauer, Kalender vorgemerkt, ohne Paket');
+ok(prot[prot.length - 1][2] === 'Dauerbestellung angelegt' && /aus B-DAUER001/.test(prot[prot.length - 1][4]), 'Protokoll: Dauerbestellung angelegt (aus …)');
+ok(dauerNachziehen_(SS) === 0, 'Zweiter Lauf: keine doppelte Kopie');
+zD()[SP.STATUS - 1] = 'Abgeholt';
+ok(dauerNachziehen_(SS) === 0, 'Abgeholt danach: trotzdem keine zweite Kopie');
+r = post({ aktion: 'laden' });
+ok(r.bestellungen.some((x) => x.id === kopie[SP.ID - 1] && x.dauer === true), 'Laden liefert die Kopie mit dauer: true');
+// Ausfall am üblichen Markttag → eine Woche weiter; ausgefallener Auslöser → nie vor heute.
+const mo = new Date(heuteD.getTime()); mo.setDate(mo.getDate() + 7);
+const kAus = { maerkte: [{ name: 'X', tage: [heuteD.getDay()], ausfall: [datumText_(mo)], zusatz: [] }] };
+ok(iso(dauerNaechsterTag_(kAus, 'X', heuteD, heuteD)) === iso(new Date(heuteD.getFullYear(), heuteD.getMonth(), heuteD.getDate() + 14)), 'Markt fällt nächste Woche aus: zwei Wochen später');
+const altD = new Date(heuteD.getFullYear(), heuteD.getMonth(), heuteD.getDate() - 20);
+ok(dauerNaechsterTag_(kAus, 'Y', altD, heuteD) >= heuteD, 'Alte Dauerbestellung (Auslöser ausgefallen): Kopie nicht in der Vergangenheit');
+// Beenden an der alten Zeile beendet die ganze Kette.
+r = post({ aktion: 'dauer', id: 'B-DAUER001', an: false, pin: '4711' });
+ok(r.ok && r.bestellung.dauer === false && r.weitere && r.weitere.length === 1 && r.weitere[0].dauer === false && kopie[SP.DAUER - 1] === '', 'Beenden: alte Zeile und Folgebestellung ohne Dauer, Bestellungen bleiben');
+ok(prot[prot.length - 1][2] === 'Dauerbestellung beendet', 'Protokoll: Dauerbestellung beendet');
+kopie[SP.DATUM - 1] = new Date(heuteD.getTime());
+nachtsArchivieren();
+ok(b.getLastRow() === zeilenVorD + 1, 'Nach dem Beenden: Nachtlauf kopiert nichts mehr');
+kopie[SP.DAUER - 1] = 'Jede Woche';
+nachtsArchivieren();
+ok(b.getLastRow() === zeilenVorD + 2 && kopie[SP.FOLGE - 1], 'Von Hand „Jede Woche" eingetragen: Nachtlauf kopiert');
+
 // Altes Blatt mit nur 21 Spalten (Skript eingefügt, „Einrichten / prüfen" noch nicht ausgeführt)
 const alt21 = new FakeSheet('Bestellungen', b.d.map((z) => z.slice(0, 21)));
 alt21.maxCols = 21;
