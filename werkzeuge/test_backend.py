@@ -6,6 +6,7 @@ Dann in der App (python3 werkzeuge/server.py) öffnen:
   http://127.0.0.1:8765/#api=http%3A%2F%2F127.0.0.1%3A8766%2F&k=TESTSCHLUESSEL-NUR-LOKAL
 Daten liegen nur im Speicher. Admin-PIN: 4711. Tablet „Seico".
 Schalter „Paketnummern" umschalten: http://127.0.0.1:8766/?paket=an  bzw.  ?paket=aus
+„Paketnummern nur mit PIN": ?paketpin=an  bzw.  ?paketpin=aus
 Nachtlauf der Dauerbestellungen sofort ausführen: http://127.0.0.1:8766/?dauer=nachziehen
 """
 import random
@@ -27,6 +28,7 @@ KONFIG = {
         {"name": "Hildesheim", "tage": [6], "fahrzeug": "Borco Alt"},
     ],
     "paketnummern": True,
+    "paketPin": True,
 }
 BESTELLUNGEN = {}
 PROTOKOLL = []
@@ -198,6 +200,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if "paket=an" in self.path or "paket=aus" in self.path:
             KONFIG["paketnummern"] = "paket=an" in self.path
+        if "paketpin=an" in self.path or "paketpin=aus" in self.path:
+            KONFIG["paketPin"] = "paketpin=an" in self.path
         if "dauer=nachziehen" in self.path:
             PROTOKOLL.append(("Nachtlauf", "", "%d Dauerbestellung(en) angelegt" % dauer_nachziehen()))
         self._antworten({"paketnummern": KONFIG["paketnummern"], **{"ok": True, "info": "Test-Backend läuft", "protokoll": PROTOKOLL[-20:]}})

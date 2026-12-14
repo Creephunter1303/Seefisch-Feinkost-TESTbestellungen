@@ -16,7 +16,7 @@ const SONDER = 'demo_sondertermine';
 const DEMO_PIN = '1234';
 
 export function demoEinstellungen() {
-  return { offline: false, weihnachten: false, paketnummern: false, tag: null, ...lesen(EINSTELLUNGEN, {}) };
+  return { offline: false, weihnachten: false, paketnummern: false, paketOhnePin: false, tag: null, ...lesen(EINSTELLUNGEN, {}) };
 }
 
 export function demoEinstellungenSpeichern(e) { schreiben(EINSTELLUNGEN, e); }
@@ -29,6 +29,7 @@ const kopie = (x) => JSON.parse(JSON.stringify(x));
 function demoKonfig() {
   const k = kopie(DEMO_KONFIG);
   k.paketnummern = !!demoEinstellungen().paketnummern;   // wie der Schalter im Blatt „Einstellungen"
+  k.paketPin = !demoEinstellungen().paketOhnePin;         // wie „Paketnummern nur mit PIN"
   const montag = plusTage(wochenstart(heuteIso()), 7);
   k.maerkte.forEach((m) => { m.ausfall = []; m.zusatz = []; m.fahrzeugAm = {}; });
   const m = k.maerkte.find((x) => x.name === 'Hildesheim');

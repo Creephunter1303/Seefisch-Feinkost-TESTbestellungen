@@ -151,7 +151,11 @@ das beim nächsten Aktualisieren (spätestens nach 3 Minuten, sofort mit Tippen 
 (Spalten **„Paketnummer"** und **„Paketnummer von"**, ganz rechts im Blatt „Bestellungen") und sind beim nächsten
 Einschalten wieder da.
 
-**Eintragen nur an Tablets, an denen gepackt wird:**
+**Wer darf eintragen?** Blatt **„Einstellungen"** → **Paketnummern nur mit PIN**:
+- **Ja** (Standard): nur an Tablets, die mit der Admin-PIN freigeschaltet sind (Schritt 1 unten).
+- **Nein**: an **allen** Tablets ohne PIN – Schritt 1 entfällt. Wer einträgt, muss trotzdem seinen Namen antippen.
+
+**Eintragen nur an Tablets, an denen gepackt wird** (bei „nur mit PIN = Ja“):
 1. Am Tablet: Zahnrad (Einstellungen) → Abschnitt **Paketnummern** → **Eintragen freischalten (Admin-PIN)** → PIN eingeben.
    (Der Abschnitt erscheint nur, wenn der Schalter in der Tabelle auf „Ja" steht.)
 2. Auf der Startseite hat jeder Zettel jetzt links das Feld **„PAKET +"** → antippen → Nummer tippen →

@@ -39,7 +39,7 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
 - Paketnummern (Weihnachten): Einstellung „Paketnummern" (Ja/Nein, Standard Nein) → `konfig.paketnummern`
   (`konfigFuerApp_`, ändert die Prüfsumme); Spalten V „Paketnummer" (1–999, `paketAusZelle_`) und W „Paketnummer von"
-  (`paketVon`; `breite_()` liest auch Blätter ohne V/W). Aktion `paket` {id, paket, mitarbeiter} – Mitarbeiter Pflicht
+  (`paketVon`; `breite_()` liest auch Blätter ohne V/W). Einstellung „Paketnummern nur mit PIN" (Ja/Nein, Standard Ja, `paketPin_` → `konfig.paketPin`; Nein = alle Tablets dürfen eintragen, `app.paketOhnePin()`). Aktion `paket` {id, paket, mitarbeiter} – Mitarbeiter Pflicht
   (auch beim Ändern/Entfernen), nur bei Ja, Antwort `doppelt` (gleiche Nr. am selben Tag, nur Hinweis). App: Eintragen nur mit Freigabe pro Tablet (`sf_paket_eintragen`, Admin-PIN, `pin`-Overlay `ziel: 'paket'`),
   Overlay `paket` (Zifferntasten + `namensGitter`), über die Warteschlange (`art: 'paket'`, offline). Anzeige Variante „L"
   (von Max gewählt): `paketMarke()`/`mitPaket()` = eigene Spalte links über die ganze Zettelhöhe, „PAKET" + Zahl 64 px,

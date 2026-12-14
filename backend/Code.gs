@@ -47,7 +47,8 @@ const EINSTELLUNGEN_STANDARD = [
   ['Admin-PIN', '', '4 Ziffern, selbst eintragen. Nötig, um die Standard-Ansicht eines Tablets zu ändern.'],
   ['App-Adresse', 'https://creephunter1303.github.io/Seefisch-Feinkost-bestellungen/', 'Adresse der Tablet-App (nicht ändern).'],
   ['Web-App-Adresse', '', 'Nach dem Bereitstellen des Skripts hier die Adresse einfügen, die auf /exec endet.'],
-  ['Paketnummern', 'Nein', 'Ja = Paketnummern auf allen Tablets anzeigen (z. B. Weihnachten). Eintragen nur an Tablets, die mit der Admin-PIN freigeschaltet sind. Nein = ausgeblendet; eingetragene Nummern bleiben erhalten.'],
+  ['Paketnummern', 'Nein', 'Ja = Paketnummern auf allen Tablets anzeigen (z. B. Weihnachten). Wer eintragen darf, regelt „Paketnummern nur mit PIN". Nein = ausgeblendet; eingetragene Nummern bleiben erhalten.'],
+  ['Paketnummern nur mit PIN', 'Ja', 'Ja = Paketnummern eintragen nur an Tablets, die mit der Admin-PIN freigeschaltet sind. Nein = an allen Tablets ohne PIN.'],
   ['Archivieren nach Tagen', 'Nein', 'Zahl, z. B. 60 = Bestellungen, deren Abholtag länger als 60 Tage zurückliegt, nachts ins Blatt „Archiv" verschieben (hält die App schnell). Nein = nie.'],
 ];
 
@@ -605,7 +606,8 @@ function konfigLaden_(ss) {
 
 /** Konfiguration für die App. Der Schalter „Paketnummern" reist mit – so ändert er die Prüfsumme und alle Tablets merken ihn. */
 function konfigFuerApp_(ss) {
-  return Object.assign({}, konfigLaden_(ss), { paketnummern: paketAn_(einstellungen_(ss)) });
+  const e = einstellungen_(ss);
+  return Object.assign({}, konfigLaden_(ss), { paketnummern: paketAn_(e), paketPin: paketPin_(e) });
 }
 
 function konfigLesen_(ss) {
@@ -936,6 +938,11 @@ function kalenderAn_(e) {
 /** Wert für „Kalender-Abgleich" einer neuen oder geänderten Zeile ('' = Spiegelung aus). */
 function paketAn_(e) {
   return text_(e['Paketnummern'] || 'Nein').toLowerCase() === 'ja';
+}
+
+/** „Paketnummern nur mit PIN": fehlt die Zeile oder steht dort etwas anderes als Nein → mit PIN (wie bisher). */
+function paketPin_(e) {
+  return text_(e['Paketnummern nur mit PIN'] || 'Ja').toLowerCase() !== 'nein';
 }
 
 function kalenderMarke_(ss) {

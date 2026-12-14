@@ -13,6 +13,7 @@
 //
 // konfig = { fahrzeuge: [...], maerkte: [{ name, tage: [0–6], fahrzeug, ausfall: ['JJJJ-MM-TT'], zusatz: [...] }], mitarbeiter: [...] }
 //   konfig.paketnummern = Schalter „Paketnummern" aus dem Blatt „Einstellungen" (fehlt bei älterem Backend = aus).
+//   konfig.paketPin = „Paketnummern nur mit PIN" (false = alle Tablets dürfen eintragen; fehlt = mit PIN).
 //   Bestellungen tragen dann `paket` (Zahl oder ''); doppelt = [{ kunde, markt }] mit derselben Nummer am selben Tag.
 //   ausfall/zusatz = Sondertermine (können bei älterem Backend fehlen); neu/aendern: `abweichend: true` erlaubt einen Tag außerhalb der Markttage.
 // Fehler: Verbindungsfehler (nichts gespeichert, erneut versuchen; Unterart Zugangsfehler = Tablet

@@ -125,6 +125,11 @@ function mitPin(app, ziel, istAn, setzen) {
 function paketAbschnitt(app) {
   if (!app.paketAn()) return null;
   const darf = app.paketEintragen();
+  if (app.paketOhnePin()) return abschnitt('Paketnummern',
+    h('p', null, 'Paketnummern sind in der Tabelle eingeschaltet und stehen auf allen Tablets neben der Bestellung.'),
+    h('p', null, 'Eintragen: ', h('strong', null, 'an allen Tablets ohne PIN')),
+    h('p', { class: 'hinweis-text' }, 'Auf dem Zettel „PAKET +“ antippen, um beim Packen die Nummer einzutragen oder zu ändern. '
+      + 'Nur mit PIN: in der Tabelle „Paketnummern nur mit PIN“ auf Ja stellen.'));
   return abschnitt('Paketnummern',
     h('p', null, 'Paketnummern sind in der Tabelle eingeschaltet und stehen auf allen Tablets neben der Bestellung.'),
     h('p', null, 'Eintragen an diesem Tablet: ', h('strong', null, darf ? 'freigeschaltet' : 'nicht freigeschaltet')),
@@ -210,6 +215,8 @@ function demoAbschnitt(app) {
       () => aendern({ offline: !e.offline }, e.offline ? 'Verbindung wieder da.' : 'Verbindung unterbrochen (Test).')),
     schalter('Paketnummern (Schalter der Tabelle)', 'Wie „Paketnummern = Ja“ im Blatt „Einstellungen“ – für alle Tablets.', e.paketnummern,
       () => aendern({ paketnummern: !e.paketnummern }, e.paketnummern ? 'Paketnummern aus.' : 'Paketnummern an.')),
+    e.paketnummern && schalter('Paketnummern ohne PIN', 'Wie „Paketnummern nur mit PIN = Nein“ – alle Tablets dürfen eintragen.', e.paketOhnePin,
+      () => aendern({ paketOhnePin: !e.paketOhnePin }, e.paketOhnePin ? 'Eintragen wieder nur mit PIN.' : 'Eintragen an allen Tablets ohne PIN.')),
     schalter('Weihnachtsmenge', 'Ca. 60 Bestellungen pro Woche statt ca. 10.', e.weihnachten,
       () => aendern({ weihnachten: !e.weihnachten }, 'Beispieldaten werden neu erzeugt …')),
     h('div', { class: 'feld-titel' }, 'Tag simulieren'),

@@ -370,7 +370,9 @@ app.rueckgaengig = function (id) {
 // Schalter „Paketnummern" in der Tabelle (für alle Tablets) + Freigabe zum Eintragen pro Tablet (Admin-PIN).
 
 app.paketAn = () => !!(zustand.konfig && zustand.konfig.paketnummern);
-app.paketEintragen = () => app.paketAn() && lesen('paket_eintragen', false) === true;
+// „Paketnummern nur mit PIN = Nein" in der Tabelle → alle Tablets dürfen eintragen (fehlt bei älterem Backend = mit PIN).
+app.paketOhnePin = () => !!(zustand.konfig && zustand.konfig.paketPin === false);
+app.paketEintragen = () => app.paketAn() && (app.paketOhnePin() || lesen('paket_eintragen', false) === true);
 app.paketEintragenSetzen = (an) => schreiben('paket_eintragen', !!an);
 
 /** Andere offene/abgeholte Bestellungen am selben Abholtag mit dieser Nummer. */
