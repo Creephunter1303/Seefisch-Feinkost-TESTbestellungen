@@ -2,7 +2,30 @@
 //
 // Eine "Ansicht" ist { typ: 'fahrzeug', wert: 'Wagen 2' } | { typ: 'markt', wert: 'Uetze' } | { typ: 'alle' }.
 
-import { heuteIso, plusTage, wochentag, TAGE_KURZ } from './datum.js';
+import { heuteIso, plusTage, wochentag, tagMonat, TAGE_KURZ } from './datum.js';
+
+/** Reservefahrzeuge (z. B. Anhänger) erscheinen in der Auswahl ab 14 Tagen vor ihrem ersten Sondertermin bis einschließlich zum letzten. */
+export const RESERVE_VORLAUF_TAGE = 14;
+
+/** Gerade sichtbare Reservefahrzeuge: [{ name, tage }] (konfig.reserve kommt vom Backend, nur Tage ab heute). */
+export function reserveSichtbar(konfig, heute = heuteIso()) {
+  const bis = plusTage(heute, RESERVE_VORLAUF_TAGE);
+  return (konfig && konfig.reserve || []).filter((r) => (r.tage || []).some((t) => t >= heute && t <= bis));
+}
+
+/** Fahrzeuge für die Auswahl oben: feste + gerade gebrauchte Reservefahrzeuge. */
+export function fahrzeugeZurAuswahl(konfig, heute = heuteIso()) {
+  return konfig.fahrzeuge.concat(reserveSichtbar(konfig, heute).map((r) => r.name).filter((n) => !konfig.fahrzeuge.includes(n)));
+}
+
+/** „nur 19.12., 22.12., 23.12." (bis 3 Tage einzeln), sonst „nur 19.12. – 30.12." (Tage ab heute) */
+export function reserveText(konfig, name, heute = heuteIso()) {
+  const r = (konfig.reserve || []).find((x) => x.name === name);
+  const tage = r ? r.tage.filter((t) => t >= heute) : [];
+  if (!tage.length) return '';
+  if (tage.length <= 3) return 'nur ' + tage.map(tagMonat).join(', ');
+  return 'nur ' + tagMonat(tage[0]) + ' – ' + tagMonat(tage[tage.length - 1]);
+}
 
 export function ansichtGleich(a, b) {
   return !!a && !!b && a.typ === b.typ && (a.wert || '') === (b.wert || '');

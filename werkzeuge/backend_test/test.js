@@ -247,6 +247,31 @@ beiAenderung();
 r = post({ aktion: 'laden' });
 ok(r.konfig.maerkte.every((m) => !m.zusatz.length && !m.ausfall.length), 'Nach „Bei Änderung": gelöschte Sondertermine sind sofort weg');
 
+// Reservefahrzeug (z. B. Anhänger): in „Konfiguration" nur in der Fahrzeug-Spalte, ohne Markt/Tage.
+SHEETS['Konfiguration'].d.push(['', '', '', '', 'Anhänger']);
+beiAenderung();
+r = post({ aktion: 'laden' });
+ok(r.konfig.fahrzeuge.indexOf('Anhänger') === -1 && r.konfig.reserve.length === 0, 'Reservefahrzeug ohne Sondertermin: nicht in der Auswahl, keine Tage');
+const anhTag1 = plus(doAus, 2);   // Samstag: Celle, sonst Seico
+const anhTag2 = plus(doAus, 5);
+st.appendRow(['Celle', '', anhTag1, 'Weihnachten', 'Anhänger']);
+st.appendRow(['Uetze', '', anhTag2, 'Weihnachten', 'Anhänger']);
+const gestern = new Date(); gestern.setDate(gestern.getDate() - 2);
+st.appendRow(['Uetze', '', gestern, 'vorbei', 'Anhänger']);
+beiAenderung();
+r = post({ aktion: 'laden' });
+const celleA = r.konfig.maerkte.filter((m) => m.name === 'Celle')[0];
+ok(celleA.fahrzeugAm[iso(anhTag1)] === 'Anhänger', 'Sondertermin mit Reservefahrzeug: Markt gehört an dem Tag zum Anhänger');
+ok(r.konfig.reserve.length === 1 && r.konfig.reserve[0].name === 'Anhänger' && r.konfig.reserve[0].tage.join() === [iso(anhTag1), iso(anhTag2)].join(), 'konfig.reserve: Anhänger mit seinen kommenden Tagen (vergangene fehlen)');
+ok(r.konfig.fahrzeuge.indexOf('Anhänger') === -1, 'Anhänger bleibt aus der festen Fahrzeugliste (Standard-Ansicht)');
+LOG.length = 0;
+einrichten();
+const meldA = LOG.join('\n');
+ok(/Reservefahrzeug „Anhänger": \d\d\.\d\d\., \d\d\.\d\d\./.test(meldA) && !/Anhänger" steht nicht/.test(meldA), 'Einrichten listet den Anhänger mit Tagen, keine Warnung');
+SHEETS['Konfiguration'].d.pop();
+st.d.length = 1;
+beiAenderung();
+
 // Paketnummern (Weihnachten): Schalter im Blatt „Einstellungen", Spalte V „Paketnummer".
 ok(SHEETS['Bestellungen'].d[0][SP.PAKET - 1] === 'Paketnummer' && SHEETS['Bestellungen'].d[0][SP.PAKET_VON - 1] === 'Paketnummer von', 'Einrichten ergänzt Spalten V/W „Paketnummer", „Paketnummer von"');
 const einstZeile = SHEETS['Einstellungen'].d.filter((z) => z[0] === 'Paketnummern')[0];

@@ -617,6 +617,7 @@ function konfigLesen_(ss) {
   const mitarbeiter = [];
   const maerkte = [];
   const fahrzeuge = [];
+  const nurFahrzeug = [];   // Fahrzeug-Spalte ohne Markt/Tage → Reservefahrzeug (z. B. Anhänger zu Weihnachten)
   for (let i = 1; i < werte.length; i++) {
     const name = text_(werte[i][0]);
     if (name) mitarbeiter.push(name);
@@ -630,14 +631,48 @@ function konfigLesen_(ss) {
       if (tage.length) {
         maerkte.push({ name: markt, tage: tage, fahrzeug: fahrzeug });
         if (fahrzeug && fahrzeuge.indexOf(fahrzeug) === -1) fahrzeuge.push(fahrzeug);
+        continue;
       }
     }
+    if (fahrzeug && nurFahrzeug.indexOf(fahrzeug) === -1) nurFahrzeug.push(fahrzeug);
   }
   if (!mitarbeiter.length || !maerkte.length) {
     return { fehler: 'Konfiguration unvollständig: Bitte im Blatt „Konfiguration" Mitarbeiter und Märkte eintragen.' };
   }
-  sonderEintragen_(maerkte, sonderLesen_(ss, maerkte, fahrzeuge).eintraege);
-  return { mitarbeiter: mitarbeiter, maerkte: maerkte, fahrzeuge: fahrzeuge };
+  const reserveNamen = nurFahrzeug.filter((f) => fahrzeuge.indexOf(f) === -1);
+  sonderEintragen_(maerkte, sonderLesen_(ss, maerkte, fahrzeuge.concat(reserveNamen)).eintraege);
+  return { mitarbeiter: mitarbeiter, maerkte: maerkte, fahrzeuge: fahrzeuge, reserve: reserveTage_(maerkte, reserveNamen) };
+}
+
+/** Namen der Reservefahrzeuge direkt aus dem Blatt (für „Einrichten / prüfen", auch ohne kommende Termine). */
+function reserveNamenLesen_(ss) {
+  const blatt = ss.getSheetByName(BLATT.konfig);
+  if (!blatt) return [];
+  const werte = blatt.getDataRange().getValues();
+  const fest = [];
+  const nur = [];
+  for (let i = 1; i < werte.length; i++) {
+    const f = text_(werte[i][4]);
+    if (!f) continue;
+    const tage = text_(werte[i][3]).split(',').filter((t) => WOCHENTAGE[t.trim().slice(0, 2).toLowerCase()] !== undefined);
+    if (text_(werte[i][2]) && tage.length) { if (fest.indexOf(f) === -1) fest.push(f); } else if (nur.indexOf(f) === -1) nur.push(f);
+  }
+  return nur.filter((f) => fest.indexOf(f) === -1);
+}
+
+/**
+ * Reservefahrzeuge (in „Konfiguration" ohne Markt/Tage) mit ihren kommenden Sonderterminen:
+ * [{ name: 'Anhänger', tage: ['2026-12-19', …] }] – nur solche mit mindestens einem Tag ab heute.
+ * Die App zeigt ein Reservefahrzeug in der Auswahl, sobald ein Tag in den nächsten 14 Tagen liegt.
+ */
+function reserveTage_(maerkte, namen) {
+  return namen.map((name) => {
+    const tage = [];
+    maerkte.forEach((m) => Object.keys(m.fahrzeugAm || {}).forEach((t) => {
+      if (m.fahrzeugAm[t] === name && tage.indexOf(t) === -1) tage.push(t);
+    }));
+    return { name: name, tage: tage.sort() };
+  }).filter((r) => r.tage.length);
 }
 
 // ================== Sondertermine (Markt fällt aus / verlegt / zusätzlich) ==================
@@ -744,7 +779,7 @@ function sonderBlattSichern_(ss, konfig) {
   blatt.getRange('E2:E').setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInRange(konfigBlatt.getRange('E2:E'), true).setAllowInvalid(true).build());
 
-  const s = sonderLesen_(ss, konfig.maerkte, konfig.fahrzeuge);
+  const s = sonderLesen_(ss, konfig.maerkte, konfig.fahrzeuge.concat(reserveNamenLesen_(ss)));
   const heute = heuteText_();
   const kommend = s.eintraege.filter((e) => (e.ausfall && e.ausfall >= heute) || (e.zusatz && e.zusatz >= heute)).length;
   return ['Sondertermine: ' + (kommend ? kommend + ' kommende(r) Eintrag/Einträge ✓' : 'keine kommenden – Ausnahmen im Blatt „' + BLATT.sonder + '" eintragen (Markt fällt aus / findet an anderem Tag statt).')]
@@ -1368,6 +1403,12 @@ function einrichten() {
   if (!text_(konfig.getRange('E1').getValue())) konfig.getRange('E1').setValue('Fahrzeug').setFontWeight('bold');
   const k = konfigLaden_(ss);
   meldungen.push('Konfiguration: ' + k.mitarbeiter.length + ' Mitarbeiter, ' + k.maerkte.length + ' Märkte, Fahrzeuge: ' + (k.fahrzeuge.join(', ') || '–'));
+  reserveNamenLesen_(ss).forEach((name) => {
+    const r = (k.reserve || []).filter((x) => x.name === name)[0];
+    meldungen.push('Reservefahrzeug „' + name + '": ' + (r
+      ? r.tage.map((t) => t.slice(8, 10) + '.' + t.slice(5, 7) + '.').join(', ') + ' (erscheint 14 Tage vorher in der Auswahl)'
+      : 'keine kommenden Sondertermine – erscheint nicht in der Auswahl'));
+  });
 
   // Einstellungen: fehlende Zeilen mit Standardwert anlegen
   let einst = ss.getSheetByName(BLATT.einstellungen);

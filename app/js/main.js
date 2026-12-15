@@ -6,7 +6,7 @@ import { datenquelleErstellen, einrichtungAusLink, neuVerbunden } from './daten/
 import { demoEinstellungen } from './daten/demo.js';
 import { mitZeitlimit, Verbindungsfehler, Zugangsfehler } from './daten/fehler.js';
 import { Warteschlange } from './warteschlange.js';
-import { ansichtGleich, ansichtName } from './logik.js';
+import { ansichtGleich, ansichtName, fahrzeugeZurAuswahl } from './logik.js';
 import { h, toast, vibrieren } from './ui.js';
 import { scharfInhalt } from './komponenten.js';
 import { listeZeichnen } from './ansichten/liste.js';
@@ -617,7 +617,7 @@ function bildschirmBeimStart() {
   }
   const a = zustand.ansicht;
   const ansichtGueltig = a && (a.typ === 'alle' ||
-    (a.typ === 'fahrzeug' && zustand.konfig.fahrzeuge.includes(a.wert)) ||
+    (a.typ === 'fahrzeug' && fahrzeugeZurAuswahl(zustand.konfig).includes(a.wert)) ||
     (a.typ === 'markt' && zustand.konfig.maerkte.some((m) => m.name === a.wert)));
   if (!ansichtGueltig) zustand.ansicht = s;
   zustand.bildschirm = 'liste';

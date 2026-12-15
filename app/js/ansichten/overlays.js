@@ -4,7 +4,7 @@ import { h, vibrieren, toast } from '../ui.js';
 import { icon } from '../icons.js';
 import { auswahlKnopf, namensGitter } from '../komponenten.js';
 import { heuteIso, datumKurz } from '../datum.js';
-import { ansichtGleich, ansichtName, maerkteAmTag, tageText, maerkteNachFahrzeug } from '../logik.js';
+import { ansichtGleich, ansichtName, maerkteAmTag, tageText, maerkteNachFahrzeug, fahrzeugeZurAuswahl, reserveText } from '../logik.js';
 import { verbindungTrennen } from '../daten/index.js';
 
 export function overlayZeichnen(app) {
@@ -44,9 +44,11 @@ function ansichtBlatt(app) {
       h('button', { type: 'button', onclick: () => waehlen(z.standard) }, 'Zurück zu ' + ansichtName(z.standard))),
     h('h3', { class: 'blatt-titel' }, 'Fahrzeug'),
     h('div', { class: 'auswahl-gitter gross' },
-      k.fahrzeuge.map((f) => {
+      fahrzeugeZurAuswahl(k, heute).map((f) => {
         const a = { typ: 'fahrzeug', wert: f };
-        return auswahlKnopf(f, heuteText(f) + standardMarke(a), ansichtGleich(a, z.ansicht), () => waehlen(a), 'lkw');
+        // Reservefahrzeug (z. B. Anhänger): nur an seinen Sonderterminen, daher die Tage statt „heute kein Markt".
+        const text = k.fahrzeuge.includes(f) ? heuteText(f) : (maerkteAmTag(k, a, heute).length ? heuteText(f) + ' · ' : '') + reserveText(k, f, heute);
+        return auswahlKnopf(f, text + standardMarke(a), ansichtGleich(a, z.ansicht), () => waehlen(a), 'lkw');
       }),
       auswahlKnopf('Alle Märkte', 'alle Fahrzeuge' + standardMarke({ typ: 'alle' }), z.ansicht.typ === 'alle', () => waehlen({ typ: 'alle' }), 'karte')),
     // Einzelne Märkte braucht man selten – bewusst kleiner und zurückhaltender.

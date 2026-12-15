@@ -37,6 +37,10 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   `sondertermin: true` mit. Ausfalltage bleiben im Formular als gesperrte Kachel „fällt aus" sichtbar.
   An der Bestellung selbst wird nichts markiert: „⚠ abweichender Markttag" auf Zettel/Detail ergibt sich
   aus Datum + Markt (`istAbweichend`) und gilt so auch für Bestellungen an einem Ausfalltag.
+- Reservefahrzeug (ab 0.9.4, z. B. Anhänger): „Konfiguration" Fahrzeug-Spalte ohne Markt/Tage → gültig in „Sondertermine";
+  `konfig.reserve` = [{name, tage}] (nur Tage ab heute, `reserveTage_`), NICHT in `konfig.fahrzeuge`. App: `fahrzeugeZurAuswahl()`
+  (`logik.js`) zeigt es in der Wagenauswahl, wenn ein Tag in `RESERVE_VORLAUF_TAGE` (14) liegt, Zusatz `reserveText()`;
+  Standard-Ansicht/Einrichtung nur feste Fahrzeuge. Einrichten listet Reservefahrzeuge mit Tagen (`reserveNamenLesen_`).
 - Paketnummern (Weihnachten): Einstellung „Paketnummern" (Ja/Nein, Standard Nein) → `konfig.paketnummern`
   (`konfigFuerApp_`, ändert die Prüfsumme); Spalten V „Paketnummer" (1–999, `paketAusZelle_`) und W „Paketnummer von"
   (`paketVon`; `breite_()` liest auch Blätter ohne V/W). Einstellung „Paketnummern nur mit PIN" (Ja/Nein, Standard Ja, `paketPin_` → `konfig.paketPin`; Nein = alle Tablets dürfen eintragen, `app.paketOhnePin()`). Aktion `paket` {id, paket, mitarbeiter} – Mitarbeiter Pflicht

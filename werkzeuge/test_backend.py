@@ -51,6 +51,20 @@ def leer(id_, **felder):
     return b
 
 
+def reserve_einrichten():
+    """Reservefahrzeug wie im Blatt „Konfiguration" ohne Markt/Tage + Sondertermine mit Fahrzeug „Anhänger":
+    Hildesheim in 3 Tagen (in der Auswahl sichtbar) und in 20 Tagen; „Reserve fern" nur in 20 Tagen (noch unsichtbar)."""
+    t = dt.date.today()
+    nah, fern = (t + dt.timedelta(days=3)).isoformat(), (t + dt.timedelta(days=20)).isoformat()
+    hild = next(m for m in KONFIG["maerkte"] if m["name"] == "Hildesheim")
+    uetze = next(m for m in KONFIG["maerkte"] if m["name"] == "Uetze")
+    hild["zusatz"] = [nah, fern]
+    hild["fahrzeugAm"] = {nah: "Anhänger", fern: "Anhänger"}
+    uetze["zusatz"] = [fern]
+    uetze["fahrzeugAm"] = {fern: "Reserve fern"}
+    KONFIG["reserve"] = [{"name": "Anhänger", "tage": [nah, fern]}, {"name": "Reserve fern", "tage": [fern]}]
+
+
 def startdaten():
     t = dt.date.today()
     for i in range(1, 8):
@@ -73,7 +87,7 @@ def pruefen(a):
     if not m:
         raise ValueError("Unbekannter Markt: " + a["markt"])
     d = dt.date.fromisoformat(a["datum"])
-    if (d.weekday() + 1) % 7 not in m["tage"] and a.get("abweichend") is not True:
+    if (d.weekday() + 1) % 7 not in m["tage"] and a["datum"] not in m.get("zusatz", []) and a.get("abweichend") is not True:
         raise ValueError("Das Datum passt nicht zu den Markttagen.")
     if d < dt.date.today():
         raise ValueError("Das Datum liegt in der Vergangenheit.")
@@ -216,6 +230,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
+    reserve_einrichten()
     startdaten()
     print("Test-Backend auf http://127.0.0.1:8766/  (%d Testbestellungen)" % len(BESTELLUNGEN))
     http.server.ThreadingHTTPServer(("127.0.0.1", 8766), Handler).serve_forever()

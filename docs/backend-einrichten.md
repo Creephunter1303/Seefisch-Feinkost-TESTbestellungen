@@ -140,6 +140,22 @@ auf das das Tablet eingestellt ist, und der Notiz „vom Tablet … eingetragen"
 als Sondertermin an. War es ein Versehen: Zeile löschen (die Bestellung trägt danach wieder den roten Hinweis
 „⚠ abweichender Markttag"). Stimmt das Fahrzeug nicht: in der Zeile ändern.
 
+## Reservefahrzeug (z. B. Anhänger zu Weihnachten)
+
+Für Tage, an denen ein zusätzlicher Wagen oder Anhänger einen Markt übernimmt – ohne dass er dauerhaft oben in der
+Fahrzeug-Auswahl steht.
+
+1. Blatt **„Konfiguration"**: in die Spalte **Fahrzeug** eine eigene Zeile **„Anhänger"** – **ohne** Markt und **ohne** Tage.
+2. Blatt **„Sondertermine"**: pro Tag eine Zeile – **Markt**, **Findet statt am** (z. B. 23.12.2026), **Fahrzeug = Anhänger**.
+   An diesem Tag gehört der Markt zum Anhänger; das Tablet des üblichen Wagens zeigt ihn dann nicht.
+3. **Fertig.** Der Anhänger erscheint oben in der Auswahl von selbst **14 Tage vor** seinem ersten Termin
+   (mit den Tagen, z. B. „nur 19.12., 23.12.") und verschwindet nach dem letzten Termin wieder.
+   Nächstes Jahr: einfach neue Sondertermine mit „Anhänger" eintragen.
+
+- Bestellungen nimmst du wie immer über den **Markt** auf – auch schon früher als 14 Tage vorher.
+- Als Standard-Ansicht eines Tablets wird der Anhänger nicht angeboten (er ist ja nur zeitweise da).
+- **Bestell-App → Einrichten / prüfen** listet jedes Reservefahrzeug mit seinen Tagen – so fallen Tippfehler auf.
+
 ## Paketnummern (Weihnachten)
 
 Für die Weihnachtswoche kann jede Bestellung eine **Paketnummer** bekommen (Zahl von 1 bis 999). Sie steht dann auf
