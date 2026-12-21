@@ -4,8 +4,8 @@
 import { h, toast, vibrieren } from '../ui.js';
 import { lesen, schreiben, loeschen, geraeteId } from '../speicher.js';
 import { heuteIso, plusTage, VORLAUF_TAGE, TAGE_LANG, wochentag, wochenstart, tagMonat, datumKurz, datumVoll, uhrzeit } from '../datum.js';
-import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug, findetStatt, istSondertermin, faelltAus } from '../logik.js';
-import { bestellungPruefen, MAX_LAENGE } from '../pruefung.js';
+import { vorbelegterMarkt, marktnamenDerAnsicht, marktFinden, termine, tageText, maerkteNachFahrzeug, findetStatt, istSondertermin, faelltAus, istSonderAnsicht } from '../logik.js';
+import { bestellungPruefen, MAX_LAENGE, MAX_ORT } from '../pruefung.js';
 import { Verbindungsfehler } from '../daten/fehler.js';
 import { demoStreifen, unterKopf, namensGitter } from '../komponenten.js';
 
@@ -22,7 +22,7 @@ export function neueBestellId() {
 }
 
 function leereFelder() {
-  return { id: neueBestellId(), markt: '', datum: '', abweichend: false, kunde: '', bestellung: '', kontakt: '', kommentar: '', mitarbeiter: '' };
+  return { id: neueBestellId(), markt: '', sonder: false, datum: '', abweichend: false, kunde: '', bestellung: '', kontakt: '', kommentar: '', mitarbeiter: '' };
 }
 
 function hatInhalt(f) {
@@ -31,6 +31,14 @@ function hatInhalt(f) {
 
 /** Ein Entwurf kann veraltet sein: Markt umbenannt, Abholtag inzwischen vorbei. */
 function bereinigen(f, konfig) {
+  // Sonderabholung: der Ort ist frei getippt (kein Markt der Tabelle), das Datum frei wählbar.
+  if (f.sonder) {
+    f.abweichend = false;
+    if (f.datum && f.datum < heuteIso()) f.datum = '';
+    if (f.mitarbeiter && !konfig.mitarbeiter.includes(f.mitarbeiter)) f.mitarbeiter = '';
+    return f;
+  }
+  f.sonder = false;
   if (f.markt && !marktFinden(konfig, f.markt)) { f.markt = ''; f.datum = ''; }
   if (f.datum && f.datum < heuteIso()) f.datum = '';
   if (f.mitarbeiter && !konfig.mitarbeiter.includes(f.mitarbeiter)) f.mitarbeiter = '';
@@ -58,6 +66,7 @@ export function formularNeuStarten(app) {
   }
   const f = leereFelder();
   f.markt = vorbelegterMarkt(z.konfig, z.ansicht) || '';
+  f.sonder = istSonderAnsicht(z.ansicht);   // Ansicht „Sonderabholung" → gleich als Sonderabholung beginnen
   return zustandBauen('neu', f, null, null);
 }
 
@@ -68,7 +77,7 @@ export function formularBearbeitenStarten(app, b) {
     return zustandBauen('bearbeiten', bereinigen({ ...e.felder }, z.konfig), e.zeit, b);
   }
   const f = {
-    id: b.id, markt: b.markt, datum: b.datum, abweichend: true, kunde: b.kunde, bestellung: b.bestellung,
+    id: b.id, markt: b.markt, sonder: !!b.sonder, datum: b.datum, abweichend: true, kunde: b.kunde, bestellung: b.bestellung,
     kontakt: b.kontakt || '', kommentar: b.kommentar || '', mitarbeiter: '',
   };
   return zustandBauen('bearbeiten', bereinigen(f, z.konfig), null, b);
@@ -139,14 +148,15 @@ function abschnittMarkt(app) {
   const rest = k.maerkte.filter((m) => !eigeneNamen.includes(m.name));
   const zeigeRest = !eigene.length || fo.weitereMaerkte;
   // Eingeklappt, aber ein anderer Markt ist gewählt (z. B. beim Bearbeiten): den trotzdem zeigen.
-  const sichtbarRest = zeigeRest ? rest : rest.filter((m) => m.name === fo.felder.markt);
+  const gewaehlt = (m) => !fo.felder.sonder && fo.felder.markt === m.name;
+  const sichtbarRest = zeigeRest ? rest : rest.filter(gewaehlt);
 
   const knopf = (m) => h('button', {
     type: 'button',
-    class: 'auswahl' + (fo.felder.markt === m.name ? ' gewaehlt' : ''),
-    'aria-pressed': fo.felder.markt === m.name ? 'true' : 'false',
+    class: 'auswahl' + (gewaehlt(m) ? ' gewaehlt' : ''),
+    'aria-pressed': gewaehlt(m) ? 'true' : 'false',
     onclick: () => marktWaehlen(app, m.name),
-  }, h('span', { class: 'auswahl-titel' }, (fo.felder.markt === m.name ? '✓ ' : '') + m.name), h('small', null, tageText(m)));
+  }, h('span', { class: 'auswahl-titel' }, (gewaehlt(m) ? '✓ ' : '') + m.name), h('small', null, tageText(m)));
 
   // Weitere Märkte nach Fahrzeug gruppiert, damit man nicht 13 Knöpfe absuchen muss.
   const gruppen = maerkteNachFahrzeug(k, sichtbarRest).flatMap(([fahrzeug, maerkte]) => [
@@ -163,13 +173,74 @@ function abschnittMarkt(app) {
       type: 'button', class: 'mehr-knopf',
       onclick: () => { fo.weitereMaerkte = !fo.weitereMaerkte; abschnittNeu(app, 'markt'); if (!fo.weitereMaerkte) abschnittZeigen('markt'); },
     }, zeigeRest ? '▴ Weniger Märkte anzeigen' : '▾ Andere Märkte anzeigen (' + (rest.length - sichtbarRest.length) + ')'),
+    sonderAbschnitt(app),
     h('div', { class: 'feld-fehler', id: 'fehler-markt' }));
+}
+
+/**
+ * Sonderabholung (z. B. in der Halle oder zu Hause, auch Sonntag/Montag): kein Markt aus der Tabelle,
+ * stattdessen ein frei getippter Ort und ein frei gewähltes Datum. Die Bestellung ist sonst ganz normal.
+ */
+function sonderAbschnitt(app) {
+  const fo = app.zustand.formular;
+  const an = fo.felder.sonder === true;
+  return h('div', { class: 'sonder-block' },
+    h('div', { class: 'gruppe-titel' }, 'Sonderabholung'),
+    h('button', {
+      type: 'button',
+      class: 'auswahl sonder-waehlen' + (an ? ' gewaehlt' : ''),
+      'aria-pressed': an ? 'true' : 'false',
+      onclick: () => sonderWaehlen(app),
+    },
+      h('span', { class: 'auswahl-titel' }, (an ? '✓ ' : '') + 'Sonderabholung'),
+      h('small', null, an ? 'Ort und Tag selbst eintragen' : 'z. B. Halle oder Zuhause · jeder Tag')),
+    an && ortFeld(app));
+}
+
+function ortFeld(app) {
+  const fo = app.zustand.formular;
+  const eingabe = h('input', {
+    id: 'feld-ort', class: 'eingabe', type: 'text', maxlength: MAX_ORT, autocomplete: 'off', autocapitalize: 'words',
+    enterkeyhint: 'done', placeholder: 'Ort, z. B. Halle oder Zuhause', 'aria-label': 'Ort der Abholung', value: fo.felder.markt,
+  });
+  eingabe.addEventListener('input', () => {
+    fo.felder.markt = eingabe.value;
+    entwurfSichern(fo);
+    feldStatus(app, 'markt');
+  });
+  eingabe.addEventListener('blur', () => {
+    if (eingabe.value.trim()) fo.beruehrt.markt = true;
+    feldStatus(app, 'markt');
+  });
+  eingabe.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); eingabe.blur(); } });
+  return h('div', { class: 'ort-feld' },
+    h('label', { class: 'gruppe-titel', for: 'feld-ort' }, 'Wo wird abgeholt?'),
+    eingabe);
+}
+
+function sonderWaehlen(app) {
+  const fo = app.zustand.formular;
+  const an = fo.felder.sonder === true;
+  fo.felder.sonder = !an;
+  fo.felder.markt = '';
+  fo.felder.datum = '';          // bewusst neu wählen – ein Markttag von vorhin passt hier nicht
+  fo.felder.abweichend = false;
+  fo.beruehrt.markt = false;
+  fo.beruehrt.datum = false;
+  fo.weitereTermine = false;
+  fo.datumEingabe = false;
+  fo.datumEingabeFehler = '';
+  entwurfSichern(fo);
+  abschnittNeu(app, 'markt');
+  abschnittNeu(app, 'datum');
+  if (fo.felder.sonder) { const feld = document.getElementById('feld-ort'); if (feld) feld.focus(); }
 }
 
 function marktWaehlen(app, name) {
   const fo = app.zustand.formular;
   const m = marktFinden(app.zustand.konfig, name);
   fo.felder.markt = name;
+  fo.felder.sonder = false;
   fo.beruehrt.markt = true;
   // Termin passt nicht zum neuen Markt → leeren, aber nicht rot markieren: rot erst beim Speichern.
   if (fo.felder.datum && m && !findetStatt(m, fo.felder.datum)) { fo.felder.datum = ''; fo.beruehrt.datum = false; }
@@ -189,8 +260,38 @@ function abschnittZeigen(name) {
   if (oben < 0) window.scrollBy(0, oben);
 }
 
+/** Abholtag einer Sonderabholung: freies Datum, auch Sonntag oder Montag. Gilt sofort bei „change". */
+function sonderDatumFeld(app) {
+  const fo = app.zustand.formular;
+  const heute = heuteIso();
+  const eingabe = h('input', {
+    type: 'date', id: 'feld-sonderdatum', class: 'eingabe', min: heute, max: plusTage(heute, VORLAUF_TAGE), value: fo.felder.datum,
+    'aria-label': 'Abholtag der Sonderabholung',
+  });
+  eingabe.addEventListener('change', () => {
+    const t = eingabe.value;
+    fo.datumEingabeFehler = '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) fo.datumEingabeFehler = 'Bitte ein Datum wählen.';
+    else if (t < heute) fo.datumEingabeFehler = 'Das Datum liegt in der Vergangenheit.';
+    else if (t > plusTage(heute, VORLAUF_TAGE)) fo.datumEingabeFehler = 'Höchstens 2 Monate im Voraus.';
+    else { fo.felder.datum = t; fo.felder.abweichend = false; fo.beruehrt.datum = true; entwurfSichern(fo); }
+    abschnittNeu(app, 'datum');
+  });
+  return [
+    eingabe,
+    fo.felder.datum && h('p', { class: 'sonder-datum-text' }, datumVoll(fo.felder.datum)),
+    fo.datumEingabeFehler && h('div', { class: 'feld-fehler' }, fo.datumEingabeFehler),
+  ];
+}
+
 function abschnittDatum(app) {
   const fo = app.zustand.formular;
+  if (fo.felder.sonder) {
+    return h('div', { class: 'feld', id: 'abschnitt-datum' },
+      feldTitel('Abholtag', { hinweis: 'jeder Tag möglich, auch Sonntag oder Montag' }),
+      sonderDatumFeld(app),
+      h('div', { class: 'feld-fehler', id: 'fehler-datum' }));
+  }
   const m = marktFinden(app.zustand.konfig, fo.felder.markt);
   let inhalt;
   if (!m) {
@@ -480,7 +581,7 @@ function speichernKnopfAktualisieren(fo) {
 function unveraendert(fo) {
   const o = fo.original;
   const f = fo.felder;
-  return o && ['markt', 'datum', 'kunde', 'bestellung', 'kontakt', 'kommentar']
+  return o && !!f.sonder === !!o.sonder && ['markt', 'datum', 'kunde', 'bestellung', 'kontakt', 'kommentar']
     .every((n) => String(f[n] || '').trim() === String(o[n] || '').trim());
 }
 

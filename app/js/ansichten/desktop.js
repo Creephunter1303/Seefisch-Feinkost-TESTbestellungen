@@ -13,7 +13,7 @@ import { demoStreifen, syncAnzeige } from '../komponenten.js';
 import { heuteIso, ausIso, wochentag, kalenderwoche, tagMonat, monatKurz, datumLang, plusTage, TAGE_LANG } from '../datum.js';
 import { ansichtName, fuerAnsicht, maerkteAmTag, sortieren } from '../logik.js';
 import {
-  anzeigeWoche, festeTage, wochenGrenzen, waehlbar, tageMitBestellung, tagAnpassen, wocheWechseln,
+  anzeigeWoche, wochenTage, wochenGrenzen, waehlbar, tageMitBestellung, tagAnpassen, wocheWechseln,
   tagWechseln, hinweisband, andereWoche, inhaltBauen, listenInhaltErneuern,
 } from './liste.js';
 import { detailPanel } from './detail.js';
@@ -107,7 +107,7 @@ function wochenSpalte(app) {
   const inAnsicht = fuerAnsicht(app.bestellungen(), z.konfig, z.ansicht);
   return [
     h('div', { class: 'd-woche-titel' }, titel + ' · ' + tagMonat(plusTage(woche, 1)) + ' – ' + tagMonat(plusTage(woche, 5))),
-    ...festeTage(woche).map((t) => tagKarte(app, t, inAnsicht.filter((b) => b.datum === t), mitBestellung)),
+    ...wochenTage(app, woche).map((t) => tagKarte(app, t, inAnsicht.filter((b) => b.datum === t), mitBestellung)),
     wochenKarte(app, woche, inAnsicht),
   ];
 }

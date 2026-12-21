@@ -156,6 +156,24 @@ Fahrzeug-Auswahl steht.
 - Als Standard-Ansicht eines Tablets wird der Anhänger nicht angeboten (er ist ja nur zeitweise da).
 - **Bestell-App → Einrichten / prüfen** listet jedes Reservefahrzeug mit seinen Tagen – so fallen Tippfehler auf.
 
+## Sonderabholung (z. B. in der Halle oder zu Hause, auch Sonntag/Montag)
+
+Für Ware, die ausnahmsweise bei euch abgeholt wird – an einem Tag, an dem kein Markt ist. **In der Tabelle musst du nichts anlegen.**
+
+**So legt ein Tablet eine Sonderabholung an**
+1. **Neue Bestellung** → ganz unten bei den Märkten steht der Abschnitt **Sonderabholung**. Antippen.
+2. **Wo wird abgeholt?** – Ort frei eintippen, z. B. „Halle" oder „Zuhause". (Der Name darf nicht wie ein Markt heißen.)
+3. **Abholtag** – Datum frei wählen, auch Sonntag oder Montag (heute bis 2 Monate voraus).
+4. Kunde, Bestellung, Mitarbeiter wie immer → **Bestellung speichern**.
+
+**Was du danach siehst**
+- In der Bestelltabelle steht der Ort in der Spalte **Markt**, dazu in Spalte **Z „Sonderabholung"** ein „Ja" (legt „Einrichten / prüfen" an – einmal ausführen).
+- In der App: eigene Überschrift mit dem Ort und der Marke **SONDERABHOLUNG**. In **Alle Märkte** erscheint sie am jeweiligen Tag; Sonntag/Montag bekommen dafür eine eigene Kachel in der Wochenleiste.
+- Oben bei der Wagenauswahl gibt es die Kachel **Sonderabholung** – aber nur, wenn in den **nächsten 14 Tagen** eine ansteht (nicht stornierte). Danach verschwindet sie wieder.
+- **Kalender:** Termin „Bestellung: Kunde – Sonderabholung · Halle" am Abholtag.
+- **Bestell-Mails:** Die Sonderabholung steht mit in der Mail, wenn ihr Abholtag im Zeitraum der Zeile liegt – mit dem Ort. **Wichtig:** Sonntag/Montag nur, wenn „Abholtage von/bis" der Zeile sie einschließen (Beispiel bisher Mo–Sa → Sonntag fehlt). Für Sonntag die Zeile auf „bis So" stellen oder eine eigene Zeile anlegen.
+- Keine Dauerbestellung und kein Sondertermin: Eine Sonderabholung ändert nichts an den Markttagen.
+
 ## Paketnummern (Weihnachten)
 
 Für die Weihnachtswoche kann jede Bestellung eine **Paketnummer** bekommen (Zahl von 1 bis 999). Sie steht dann auf

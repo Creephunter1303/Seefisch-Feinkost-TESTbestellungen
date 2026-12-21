@@ -27,7 +27,7 @@ const SP = {
   ZEIT: 1, MITARBEITER: 2, MARKT: 3, DATUM: 4, KUNDE: 5, BESTELLUNG: 6, KONTAKT: 7, KOMMENTAR: 8,
   EVENT: 9, GERAET: 10, BROWSER: 11, ID: 12, STATUS: 13, GEAENDERT_AM: 14, GEAENDERT_VON: 15,
   STORNO_AM: 16, STORNO_VON: 17, ABGEHOLT_AM: 18, ABGEHOLT_UEBER: 19, ERFASST_UEBER: 20, KALENDER: 21,
-  PAKET: 22, PAKET_VON: 23, DAUER: 24, FOLGE: 25,
+  PAKET: 22, PAKET_VON: 23, DAUER: 24, FOLGE: 25, SONDER: 26,
 };
 
 const KOPF_BESTELLUNGEN = [
@@ -35,7 +35,7 @@ const KOPF_BESTELLUNGEN = [
   'Kalender-Event-ID', 'Geräte-ID', 'Browser (User-Agent)', 'Bestell-ID', 'Status',
   'Zuletzt geändert am', 'Zuletzt geändert von', 'Storniert am', 'Storniert von',
   'Abgeholt am', 'Abgeholt über (Tablet)', 'Erfasst über (Tablet)', 'Kalender-Abgleich',
-  'Paketnummer', 'Paketnummer von', 'Dauerbestellung', 'Folgebestellung',
+  'Paketnummer', 'Paketnummer von', 'Dauerbestellung', 'Folgebestellung', 'Sonderabholung',
 ];
 
 const KOPF_PROTOKOLL = ['Zeitstempel', 'Bestell-ID', 'Aktion', 'Mitarbeiter', 'Details', 'Geräte-ID', 'Browser (User-Agent)', 'Tablet'];
@@ -56,6 +56,9 @@ const STATUS_TEXT = { offen: 'Offen', abgeholt: 'Abgeholt', storniert: 'Stornier
 const WOCHENTAGE = { so: 0, mo: 1, di: 2, mi: 3, do: 4, fr: 5, sa: 6 };
 const MAX_VORLAUF_TAGE = 70;              // die App bietet 62 Tage an, etwas Puffer
 const MAX_LAENGE = { kunde: 100, bestellung: 1000, kontakt: 100, kommentar: 500 };
+// Sonderabholung (ab 0.9.5): Spalte Z „Sonderabholung" = „Ja"; der frei getippte Ort steht dann in der Spalte „Markt".
+const SONDER_ORT_MAX = 60;
+const SONDER_JA = 'Ja';
 const PAKET_MAX = 999;
 // Dauerbestellung: Spalte X „Dauerbestellung" = DAUER_TEXT (leer = normale Bestellung), Spalte Y „Folgebestellung" = Bestell-ID
 // der Kopie für die Woche darauf (leer = noch nicht angelegt). Kopiert wird nachts (Auslöser nachtsArchivieren).
@@ -218,6 +221,7 @@ function neu_(ss, tablet, a) {
     neu[SP.STATUS - 1] = STATUS_TEXT.offen;
     neu[SP.ERFASST_UEBER - 1] = tablet.name;
     neu[SP.KALENDER - 1] = kalenderMarke_(ss);
+    neu[SP.SONDER - 1] = p.sonder ? SONDER_JA : '';
     blatt.appendRow(neu);
     SpreadsheetApp.flush();
   } finally {
@@ -225,7 +229,7 @@ function neu_(ss, tablet, a) {
   }
   messen_('schreiben');
 
-  protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
+  protokoll_(ss, id, 'Erstellt', p.mitarbeiter, kurz_(p.kunde, p.markt, p.datum) + (p.sonder ? ' – Sonderabholung' : '') + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
   return sonderAntwort_(ss, { ok: true, bestellung: zeileZuBestellung_(neu) }, p, a, tablet, konfig);
 }
@@ -250,6 +254,9 @@ function aendern_(ss, tablet, a) {
     werte = t.werte;
     vorher = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
     zellenSetzen_(blatt, t.zeile, werte, SP.MARKT, [p.markt, p.datum, p.kunde, p.bestellung, p.kontakt, p.kommentar]);
+    // Spalte „Sonderabholung": nur anfassen, wenn nötig (ältere Blätter haben sie noch nicht).
+    if (p.sonder) sonderSpalteSichern_(blatt);
+    if (blatt.getMaxColumns() >= SP.SONDER) zellenSetzen_(blatt, t.zeile, werte, SP.SONDER, [p.sonder ? SONDER_JA : '']);
     zellenSetzen_(blatt, t.zeile, werte, SP.GEAENDERT_AM, [new Date(), p.mitarbeiter]);
     kalenderVormerken_(ss, blatt, t.zeile, werte);
     SpreadsheetApp.flush();
@@ -258,7 +265,7 @@ function aendern_(ss, tablet, a) {
   }
   messen_('schreiben');
 
-  protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum) + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
+  protokoll_(ss, id, 'Bearbeitet', p.mitarbeiter, 'vorher: ' + vorher + ' | jetzt: ' + kurz_(p.kunde, p.markt, p.datum) + (p.sonder ? ' – Sonderabholung' : '') + (p.abweichend ? ' – abweichender Markttag' : ''), a.geraet, tablet.name);
   messen_('protokoll');
   return sonderAntwort_(ss, { ok: true, bestellung: zeileZuBestellung_(werte) }, p, a, tablet, konfig);
 }
@@ -399,6 +406,21 @@ function istDauer_(wert) {
   return /woche/i.test(text_(wert));
 }
 
+/** Spalte Z „Sonderabholung" fehlt noch (Skript eingefügt, „Einrichten / prüfen" nicht ausgeführt) → jetzt anlegen. */
+function sonderSpalteSichern_(blatt) {
+  if (blatt.getMaxColumns() < SP.SONDER || !text_(blatt.getRange(1, SP.SONDER).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
+}
+
+/** Sonderabholung: Zelle „Ja" (Groß/klein egal). */
+function istSonder_(wert) {
+  return text_(wert).toLowerCase() === SONDER_JA.toLowerCase();
+}
+
+/** Anzeige-Name für Kalender und Mails: „Sonderabholung · Halle" statt nur „Halle". */
+function marktAnzeige_(b) {
+  return b.sonder ? 'Sonderabholung · ' + b.markt : b.markt;
+}
+
 /** Spalten X/Y fehlen noch (Skript eingefügt, „Einrichten / prüfen" nicht ausgeführt) → jetzt anlegen. */
 function dauerSpaltenSichern_(blatt) {
   if (blatt.getMaxColumns() < SP.FOLGE || !text_(blatt.getRange(1, SP.FOLGE).getValue())) kopfSichern_(blatt, KOPF_BESTELLUNGEN);
@@ -427,6 +449,7 @@ function dauerSetzen_(ss, tablet, a) {
     messen_('suchen');
     if (!t) throw abgelehnt_('Diese Bestellung wurde nicht gefunden. Bitte die Übersicht aktualisieren.');
     werte = t.werte;
+    if (an && istSonder_(werte[SP.SONDER - 1])) throw abgelehnt_('Eine Sonderabholung kann keine Dauerbestellung sein.');
     details = kurz_(werte[SP.KUNDE - 1], werte[SP.MARKT - 1], datumAusZelle_(werte[SP.DATUM - 1]));
     zellenSetzen_(blatt, t.zeile, werte, SP.DAUER, [an ? DAUER_TEXT : '']);
     if (!an) {
@@ -478,7 +501,7 @@ function dauerNachziehen_(ss) {
     const jetzt = new Date();
     werte.forEach((z, i) => {
       const altId = text_(z[SP.ID - 1]);
-      if (!altId || !istDauer_(z[SP.DAUER - 1]) || text_(z[SP.FOLGE - 1])) return;
+      if (!altId || !istDauer_(z[SP.DAUER - 1]) || text_(z[SP.FOLGE - 1]) || istSonder_(z[SP.SONDER - 1])) return;
       const d = datumAusZelle_(z[SP.DATUM - 1]);
       if (!d || d > heute) return;
       const datum = dauerNaechsterTag_(konfig, text_(z[SP.MARKT - 1]), d, heute);
@@ -564,19 +587,28 @@ function felderPruefen_(f, konfig) {
   const kontakt = text_(f.kontakt);
   const kommentar = text_(f.kommentar);
 
+  const sonder = f.sonder === true;
   if (!mitarbeiter || !markt || !datumText || !kunde || !bestellung) {
-    throw abgelehnt_('Bitte alle Pflichtangaben ausfüllen (Markt, Abholtag, Kunde, Bestellung, Mitarbeiter).');
+    throw abgelehnt_(sonder
+      ? 'Bitte alle Pflichtangaben ausfüllen (Ort, Abholtag, Kunde, Bestellung, Mitarbeiter).'
+      : 'Bitte alle Pflichtangaben ausfüllen (Markt, Abholtag, Kunde, Bestellung, Mitarbeiter).');
   }
   if (konfig.mitarbeiter.indexOf(mitarbeiter) === -1) throw abgelehnt_('Unbekannter Mitarbeiter: ' + mitarbeiter);
   const m = konfig.maerkte.filter((x) => x.name === markt)[0];
-  if (!m) throw abgelehnt_('Unbekannter Markt: ' + markt);
+  if (sonder) {
+    // Sonderabholung: freier Ort, aber nie so wie ein echter Markt (sonst würde er mit dem Markt verwechselt).
+    if (m) throw abgelehnt_('„' + markt + '" ist ein Markt. Für eine Sonderabholung bitte einen anderen Ort eintragen (z. B. „Halle").');
+    if (markt.length > SONDER_ORT_MAX) throw abgelehnt_('Der Ort ist zu lang (höchstens ' + SONDER_ORT_MAX + ' Zeichen).');
+  } else if (!m) {
+    throw abgelehnt_('Unbekannter Markt: ' + markt);
+  }
 
   const teile = /^(\d{4})-(\d{2})-(\d{2})$/.exec(datumText);
   if (!teile) throw abgelehnt_('Ungültiges Datum.');
   const datum = new Date(Number(teile[1]), Number(teile[2]) - 1, Number(teile[3]));
   if (datum.getDate() !== Number(teile[3])) throw abgelehnt_('Ungültiges Datum.');
   // Kein Markttag (auch nicht laut Blatt „Sondertermine"): nur mit ausdrücklicher Bestätigung aus der App.
-  const abweichend = !marktFindetStatt_(m, datum);
+  const abweichend = !sonder && !marktFindetStatt_(m, datum);
   if (abweichend && f.abweichend !== true) {
     throw abgelehnt_('Das Datum passt nicht zu den Markttagen von „' + markt + '". Findet der Markt ausnahmsweise an dem Tag statt, im Formular „Abweichendes Datum eintragen" nutzen.');
   }
@@ -592,7 +624,7 @@ function felderPruefen_(f, konfig) {
     if (werte[k].length > MAX_LAENGE[k]) throw abgelehnt_('„' + k + '" ist zu lang (höchstens ' + MAX_LAENGE[k] + ' Zeichen).');
   });
 
-  return { mitarbeiter: mitarbeiter, markt: markt, datum: datum, kunde: kunde, bestellung: bestellung, kontakt: kontakt, kommentar: kommentar, abweichend: abweichend };
+  return { mitarbeiter: mitarbeiter, markt: markt, datum: datum, kunde: kunde, bestellung: bestellung, kontakt: kontakt, kommentar: kommentar, abweichend: abweichend, sonder: sonder };
 }
 
 // ================== Lesen ==================
@@ -839,6 +871,7 @@ function zeileZuBestellung_(z) {
     paketVon: text_(z[SP.PAKET_VON - 1]),
     dauer: istDauer_(z[SP.DAUER - 1]),
     folge: text_(z[SP.FOLGE - 1]),
+    sonder: istSonder_(z[SP.SONDER - 1]),
   };
 }
 
@@ -1073,9 +1106,9 @@ function kalenderAbgleichen_(kalender, blatt, zeile, z) {
   }
   const datum = datumAusZelle_(z[SP.DATUM - 1]);
   if (!datum) throw new Error('Zeile ohne gültiges Datum');
-  const titel = (b.status === 'abgeholt' ? '✓ ' : '') + 'Bestellung: ' + b.kunde + ' – ' + b.markt;
+  const titel = (b.status === 'abgeholt' ? '✓ ' : '') + 'Bestellung: ' + b.kunde + ' – ' + marktAnzeige_(b);
   const beschreibung = [
-    'Markt: ' + b.markt,
+    (b.sonder ? 'Sonderabholung, Ort: ' : 'Markt: ') + b.markt,
     'Kunde: ' + b.kunde,
     'Bestellung:\n' + b.bestellung,
     b.kontakt && 'Kontakt: ' + b.kontakt,
@@ -1322,7 +1355,7 @@ function bestellMailSenden_(ss, z, jetzt, an, test) {
         mailHtml_(tagLang_(d)) + ' <span style="font-weight:normal;color:#3F4856;font-size:14px">· ' + anzahl + '</span></div>');
       text.push('', '== ' + tagLang_(d) + ' ==');
     }
-    const neben = [b.kunde, b.markt, b.kontakt].filter((x) => x);
+    const neben = [b.kunde, marktAnzeige_(b), b.kontakt].filter((x) => x);
     html.push('<div style="padding:10px 0;border-bottom:1px solid #D5DCE3">' +
       '<div style="font-size:18px;font-weight:bold;line-height:1.35">' + mailHtml_(b.bestellung).replace(/\n/g, '<br>') + '</div>' +
       (b.kommentar ? '<div style="font-size:14px;color:#1F2937;margin-top:3px">💬 ' + mailHtml_(b.kommentar).replace(/\n/g, '<br>') + '</div>' : '') +
@@ -1462,6 +1495,7 @@ function einrichten() {
   meldungen.push(ausloeserSichern_(ss));
   const tage = archivTage_(e);
   meldungen.push(tage ? 'Archiv: Bestellungen älter als ' + tage + ' Tage wandern nachts ins Blatt „Archiv".' : 'Archiv: aus.');
+  meldungen.push('Sonderabholung (Spalte Z „' + KOPF_BESTELLUNGEN[SP.SONDER - 1] + '"): freier Ort, den die Tablets beim Anlegen einer Bestellung eintippen – erscheint mit Kalendertermin und in den Bestell-Mails.');
   meldungen.push('Dauerbestellungen (Spalte X „' + KOPF_BESTELLUNGEN[SP.DAUER - 1] + '" = „' + DAUER_TEXT + '"): werden nachts um 3 für die Woche darauf kopiert.');
   zwischenspeicherLeeren_();
 

@@ -41,6 +41,13 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   `konfig.reserve` = [{name, tage}] (nur Tage ab heute, `reserveTage_`), NICHT in `konfig.fahrzeuge`. App: `fahrzeugeZurAuswahl()`
   (`logik.js`) zeigt es in der Wagenauswahl, wenn ein Tag in `RESERVE_VORLAUF_TAGE` (14) liegt, Zusatz `reserveText()`;
   Standard-Ansicht/Einrichtung nur feste Fahrzeuge. Einrichten listet Reservefahrzeuge mit Tagen (`reserveNamenLesen_`).
+- Sonderabholung (ab 0.9.5): Bestellung mit frei getipptem Ort (in Spalte „Markt") und freiem Datum, Markierung Spalte Z „Sonderabholung" = Ja
+  (`SP.SONDER`, `istSonder_`, Bestellung trägt `sonder: true`). Formular: Abschnitt „Sonderabholung" unter den Märkten (`sonderAbschnitt`, `felder.sonder`),
+  Ort-Feld + Datumsfeld (jeder Tag); Backend `felderPruefen_`: Ort darf nicht wie ein Markt heißen, max. 60 Zeichen, sonst gleiche Datumsregeln
+  (kein Sondertermin, kein `abweichend`). App: `fuerAnsicht` zeigt sie nur in „Alle Märkte" und in der Pseudo-Ansicht `SONDER_FAHRZEUG` („Sonderabholung",
+  `fahrzeugeZurAuswahl(konfig, heute, bestellungen)`: nur wenn eine in den nächsten `RESERVE_VORLAUF_TAGE` anliegt, `sonderText`); Markt-Kopf mit Marke
+  `.sonder-marke`; Wochenleiste: `wochenTage()` ergänzt Sonntag (vor dem Montag der Woche, gehört wie sonst zur Woche danach) und Montag, wenn dort eine
+  Sonderabholung ansteht. Kalender/Mail: `marktAnzeige_` = „Sonderabholung · Ort". Keine Dauerbestellung. Mail-Zeitraum der Zeile bestimmt, ob So/Mo mitkommen.
 - Paketnummern (Weihnachten): Einstellung „Paketnummern" (Ja/Nein, Standard Nein) → `konfig.paketnummern`
   (`konfigFuerApp_`, ändert die Prüfsumme); Spalten V „Paketnummer" (1–999, `paketAusZelle_`) und W „Paketnummer von"
   (`paketVon`; `breite_()` liest auch Blätter ohne V/W). Einstellung „Paketnummern nur mit PIN" (Ja/Nein, Standard Ja, `paketPin_` → `konfig.paketPin`; Nein = alle Tablets dürfen eintragen, `app.paketOhnePin()`). Aktion `paket` {id, paket, mitarbeiter} – Mitarbeiter Pflicht

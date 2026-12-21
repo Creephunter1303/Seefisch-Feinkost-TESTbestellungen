@@ -110,6 +110,7 @@ export class DemoDaten {
       bestellung: f.bestellung.trim(),
       kontakt: (f.kontakt || '').trim(),
       kommentar: (f.kommentar || '').trim(),
+      sonder: f.sonder === true,
       status: 'offen',
       erfasstVon: f.mitarbeiter,
       erfasstAm: new Date().toISOString(),
@@ -138,6 +139,7 @@ export class DemoDaten {
       bestellung: f.bestellung.trim(),
       kontakt: (f.kontakt || '').trim(),
       kommentar: (f.kommentar || '').trim(),
+      sonder: f.sonder === true,
       geaendertVon: f.mitarbeiter,
       geaendertAm: new Date().toISOString(),
     });

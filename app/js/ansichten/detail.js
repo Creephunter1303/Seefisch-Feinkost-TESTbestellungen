@@ -26,7 +26,7 @@ export function detailZeichnen(app) {
     app.istDemo && demoStreifen(),
     unterKopf(app, 'Bestellung'),
     h('div', { class: 'inhalt schmal' },
-      h('div', { class: 'detail-markt' }, marktKopf(app, b.markt, { tag: b.datum })),
+      h('div', { class: 'detail-markt' }, marktKopf(app, b.markt, { tag: b.datum, sonder: b.sonder })),
       detailTeile(app, b)));
 }
 
@@ -43,7 +43,7 @@ export function detailPanel(app) {
   }
   return [
     h('div', { class: 'd-detail-kopf' },
-      marktKopf(app, b.markt, { tag: b.datum, klein: true }),
+      marktKopf(app, b.markt, { tag: b.datum, klein: true, sonder: b.sonder }),
       h('button', { type: 'button', class: 'd-schliessen', 'aria-label': 'Detail schließen (Esc)', onclick: () => app.detailSchliessen() },
         icon('kreuz', { groesse: 20, strich: 2.5 }))),
     detailTeile(app, b),
@@ -78,7 +78,7 @@ function detailTeile(app, b) {
     b.status !== 'storniert' && stornoBereich(app, b),
 
     // Selten gebraucht und nur für den Admin: unauffälliger Textlink ganz unten (Admin-PIN, dann Einrichten/Beenden).
-    (b.status === 'offen' || b.dauer) && h('button', {
+    (b.status === 'offen' || b.dauer) && !b.sonder && h('button', {
       type: 'button', class: 'dauer-link',
       onclick: () => app.overlayOeffnen('pin', { ziel: 'dauer', id: b.id }),
     }, icon('schloss', { groesse: 18, strich: 2.4 }), 'Dauerbestellung …'),

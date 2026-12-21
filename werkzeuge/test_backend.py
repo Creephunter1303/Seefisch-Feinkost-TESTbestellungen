@@ -46,7 +46,7 @@ def leer(id_, **felder):
     b = {"id": id_, "datum": "", "markt": "", "kunde": "", "bestellung": "", "kontakt": "", "kommentar": "",
          "status": "offen", "erfasstVon": "", "erfasstAm": jetzt(), "erfasstUeber": "", "geaendertVon": "",
          "geaendertAm": "", "abgeholtAm": "", "storniertVon": "", "storniertAm": "", "paket": "", "paketVon": "",
-         "dauer": False, "folge": ""}
+         "dauer": False, "folge": "", "sonder": False}
     b.update(felder)
     return b
 
@@ -77,6 +77,18 @@ def startdaten():
                                          bestellung="1 kg Testfisch\n2 Probe-Makrelen", erfasstVon="Test-Anna", erfasstUeber="Seico")
 
 
+def sonder_einrichten():
+    """Zwei Sonderabholungen zum Ausprobieren: Halle am nächsten Sonntag, Zuhause am nächsten Montag."""
+    t = dt.date.today()
+    for ort, wt, kunde in (("Halle", 6, "Freund Jonas"), ("Zuhause", 0, "Nachbarin")):  # Python: So=6, Mo=0
+        d = t + dt.timedelta(days=1)
+        while d.weekday() != wt:
+            d += dt.timedelta(days=1)
+        id_ = "B-SOND%04d" % (len(BESTELLUNGEN) + 1)
+        BESTELLUNGEN[id_] = leer(id_, datum=d.isoformat(), markt=ort, kunde=kunde, bestellung="2 Lachs ganz",
+                                 erfasstVon="Test-Anna", erfasstUeber="Seico", sonder=True)
+
+
 def pruefen(a):
     for f in ("markt", "datum", "kunde", "bestellung", "mitarbeiter"):
         if not str(a.get(f, "")).strip():
@@ -84,10 +96,16 @@ def pruefen(a):
     if a["mitarbeiter"] not in KONFIG["mitarbeiter"]:
         raise ValueError("Unbekannter Mitarbeiter: " + a["mitarbeiter"])
     m = next((x for x in KONFIG["maerkte"] if x["name"] == a["markt"]), None)
-    if not m:
+    sonder = a.get("sonder") is True
+    if sonder:
+        if m:
+            raise ValueError("„" + a["markt"] + "“ ist ein Markt. Für eine Sonderabholung bitte einen anderen Ort eintragen.")
+        if len(a["markt"]) > 60:
+            raise ValueError("Der Ort ist zu lang (höchstens 60 Zeichen).")
+    elif not m:
         raise ValueError("Unbekannter Markt: " + a["markt"])
     d = dt.date.fromisoformat(a["datum"])
-    if (d.weekday() + 1) % 7 not in m["tage"] and a["datum"] not in m.get("zusatz", []) and a.get("abweichend") is not True:
+    if not sonder and (d.weekday() + 1) % 7 not in m["tage"] and a["datum"] not in m.get("zusatz", []) and a.get("abweichend") is not True:
         raise ValueError("Das Datum passt nicht zu den Markttagen.")
     if d < dt.date.today():
         raise ValueError("Das Datum liegt in der Vergangenheit.")
@@ -132,7 +150,7 @@ def bearbeiten(a):
                 return {"ok": True, "bestellung": BESTELLUNGEN[a["id"]]}
             pruefen(a)
             b = leer(a["id"], **{k: str(a.get(k, "")).strip() for k in ("datum", "markt", "kunde", "bestellung", "kontakt", "kommentar")},
-                     erfasstVon=a["mitarbeiter"], erfasstUeber=tablet)
+                     erfasstVon=a["mitarbeiter"], erfasstUeber=tablet, sonder=a.get("sonder") is True)
             BESTELLUNGEN[b["id"]] = b
             PROTOKOLL.append(("Erstellt", b["id"], tablet))
             return {"ok": True, "bestellung": b}
@@ -146,7 +164,7 @@ def bearbeiten(a):
                 raise ValueError("Diese Bestellung ist storniert.")
             pruefen(a)
             b.update({k: str(a.get(k, "")).strip() for k in ("datum", "markt", "kunde", "bestellung", "kontakt", "kommentar")})
-            b.update(geaendertVon=a["mitarbeiter"], geaendertAm=jetzt())
+            b.update(geaendertVon=a["mitarbeiter"], geaendertAm=jetzt(), sonder=a.get("sonder") is True)
         elif aktion == "stornieren":
             if a.get("mitarbeiter") not in KONFIG["mitarbeiter"]:
                 raise ValueError("Bitte antippen, wer storniert.")
@@ -232,5 +250,6 @@ class Handler(http.server.BaseHTTPRequestHandler):
 if __name__ == "__main__":
     reserve_einrichten()
     startdaten()
+    sonder_einrichten()
     print("Test-Backend auf http://127.0.0.1:8766/  (%d Testbestellungen)" % len(BESTELLUNGEN))
     http.server.ThreadingHTTPServer(("127.0.0.1", 8766), Handler).serve_forever()

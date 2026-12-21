@@ -13,9 +13,38 @@ export function reserveSichtbar(konfig, heute = heuteIso()) {
   return (konfig && konfig.reserve || []).filter((r) => (r.tage || []).some((t) => t >= heute && t <= bis));
 }
 
-/** Fahrzeuge für die Auswahl oben: feste + gerade gebrauchte Reservefahrzeuge. */
-export function fahrzeugeZurAuswahl(konfig, heute = heuteIso()) {
-  return konfig.fahrzeuge.concat(reserveSichtbar(konfig, heute).map((r) => r.name).filter((n) => !konfig.fahrzeuge.includes(n)));
+/**
+ * Sonderabholung (ab 0.9.5): Bestellung mit freiem Ort (z. B. „Halle") und freiem Datum, `b.sonder === true`.
+ * Sie gehört zu keinem Fahrzeug; in der Auswahl erscheint die Kachel „Sonderabholung" wie ein Reservefahrzeug.
+ */
+export const SONDER_FAHRZEUG = 'Sonderabholung';
+
+/** Tage der Sonderabholungen (nicht storniert) in den nächsten 14 Tagen, sortiert. */
+export function sonderTage(bestellungen, heute = heuteIso()) {
+  const bis = plusTage(heute, RESERVE_VORLAUF_TAGE);
+  const tage = (bestellungen || [])
+    .filter((b) => b.sonder && b.status !== 'storniert' && b.datum >= heute && b.datum <= bis)
+    .map((b) => b.datum);
+  return [...new Set(tage)].sort();
+}
+
+/** „nur 28.12., 29.12." – wie bei Reservefahrzeugen. */
+export function sonderText(bestellungen, heute = heuteIso()) {
+  const tage = sonderTage(bestellungen, heute);
+  if (!tage.length) return '';
+  if (tage.length <= 3) return 'nur ' + tage.map(tagMonat).join(', ');
+  return 'nur ' + tagMonat(tage[0]) + ' – ' + tagMonat(tage[tage.length - 1]);
+}
+
+/** Fahrzeuge für die Auswahl oben: feste + gerade gebrauchte Reservefahrzeuge + „Sonderabholung", wenn eine ansteht. */
+export function fahrzeugeZurAuswahl(konfig, heute = heuteIso(), bestellungen = []) {
+  const liste = konfig.fahrzeuge.concat(reserveSichtbar(konfig, heute).map((r) => r.name).filter((n) => !konfig.fahrzeuge.includes(n)));
+  if (sonderTage(bestellungen, heute).length && !liste.includes(SONDER_FAHRZEUG)) liste.push(SONDER_FAHRZEUG);
+  return liste;
+}
+
+export function istSonderAnsicht(a) {
+  return !!a && a.typ === 'fahrzeug' && a.wert === SONDER_FAHRZEUG;
 }
 
 /** „nur 19.12., 22.12., 23.12." (bis 3 Tage einzeln), sonst „nur 19.12. – 30.12." (Tage ab heute) */
@@ -74,6 +103,7 @@ export function istSondertermin(markt, tag) {
 
 /** Bestellung an einem Tag, an dem ihr Markt nicht stattfindet (von Hand so eingetragen oder Markt fällt aus). */
 export function istAbweichend(konfig, b) {
+  if (b.sonder) return false;
   const m = marktFinden(konfig, b.markt);
   return !!m && !!b.datum && !findetStatt(m, b.datum);
 }
@@ -158,6 +188,9 @@ export function mitSonntag(konfig) {
 export function fuerAnsicht(liste, konfig, a) {
   if (!a || a.typ === 'alle') return liste;
   return liste.filter((b) => {
+    // Sonderabholungen gehören nur in „Alle Märkte" und in die Ansicht „Sonderabholung" – nie zu einem Markt oder Wagen.
+    if (b.sonder) return istSonderAnsicht(a);
+    if (istSonderAnsicht(a)) return false;
     const m = marktFinden(konfig, b.markt);
     return !!m && inAnsicht(m, a, b.datum);
   });
@@ -174,6 +207,7 @@ export function sortieren(liste, konfig) {
   return [...liste].sort((x, y) =>
     (x.datum < y.datum ? -1 : x.datum > y.datum ? 1 : 0) ||
     rang(x) - rang(y) ||
+    (x.sonder || y.sonder ? String(x.markt).localeCompare(String(y.markt), 'de') : 0) ||
     x.kunde.localeCompare(y.kunde, 'de'));
 }
 

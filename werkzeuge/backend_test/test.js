@@ -369,6 +369,52 @@ kopie[SP.DAUER - 1] = 'Jede Woche';
 nachtsArchivieren();
 ok(b.getLastRow() === zeilenVorD + 2 && kopie[SP.FOLGE - 1], 'Von Hand „Jede Woche" eingetragen: Nachtlauf kopiert');
 
+// Sonderabholung (ab 0.9.5): freier Ort statt Markt, freies Datum (auch Sonntag/Montag), Markierung in Spalte Z.
+ok(SHEETS['Bestellungen'].d[0][SP.SONDER - 1] === 'Sonderabholung', 'Einrichten ergänzt Spalte Z „Sonderabholung"');
+const sonTag = tagMit(0, 1);
+const sonZeilenVor = b.getLastRow();
+const sonSonderVor = SHEETS['Sondertermine'] ? SHEETS['Sondertermine'].getLastRow() : 0;
+r = post({ aktion: 'neu', id: 'B-HALLE001', mitarbeiter: 'Test-Anna', markt: 'Halle', datum: iso(sonTag), kunde: 'Freund', bestellung: '1 Lachs', sonder: true });
+const sonZeile = b.d.filter((z) => z[SP.ID - 1] === 'B-HALLE001')[0];
+ok(r.ok && r.bestellung.sonder === true && r.bestellung.markt === 'Halle' && r.bestellung.datum === iso(sonTag) && sonZeile && sonZeile[SP.SONDER - 1] === 'Ja',
+  'Sonderabholung: Ort „Halle" am Sonntag gespeichert, Spalte Z = Ja – ' + JSON.stringify(r).slice(0, 160));
+ok(!r.sondertermin && (SHEETS['Sondertermine'] ? SHEETS['Sondertermine'].getLastRow() : 0) === sonSonderVor, 'Sonderabholung legt keinen Sondertermin an');
+r = post({ aktion: 'laden' });
+ok(r.bestellungen.some((x) => x.id === 'B-HALLE001' && x.sonder === true) && !r.konfig.maerkte.some((m) => m.name === 'Halle'), 'Laden: Bestellung mit sonder: true, „Halle" ist kein Markt');
+ok(r.bestellungen.filter((x) => x.id !== 'B-HALLE001').every((x) => x.sonder === false), 'Normale Bestellungen: sonder = false');
+r = post({ aktion: 'neu', id: 'B-HALLE002', mitarbeiter: 'Test-Anna', markt: 'Halle', datum: iso(sonTag), kunde: 'Freund', bestellung: 'x' });
+ok(!r.ok && /Unbekannter Markt/.test(r.fehler), 'Ort ohne Markierung „Sonderabholung": abgelehnt (kein Markt)');
+r = post({ aktion: 'neu', id: 'B-HALLE003', mitarbeiter: 'Test-Anna', markt: 'Celle', datum: iso(sonTag), kunde: 'Freund', bestellung: 'x', sonder: true });
+ok(!r.ok && /ist ein Markt/.test(r.fehler), 'Sonderabholung mit dem Namen eines Markts: abgelehnt – ' + r.fehler);
+const gestern2 = new Date(); gestern2.setDate(gestern2.getDate() - 2);
+r = post({ aktion: 'neu', id: 'B-HALLE004', mitarbeiter: 'Test-Anna', markt: 'Halle', datum: iso(gestern2), kunde: 'Freund', bestellung: 'x', sonder: true });
+ok(!r.ok && /Vergangenheit/.test(r.fehler), 'Sonderabholung in der Vergangenheit: abgelehnt');
+r = post({ aktion: 'neu', id: 'B-HALLE005', mitarbeiter: 'Test-Anna', markt: 'H'.repeat(61), datum: iso(sonTag), kunde: 'Freund', bestellung: 'x', sonder: true });
+ok(!r.ok && /zu lang/.test(r.fehler), 'Ort über 60 Zeichen: abgelehnt');
+ok(b.getLastRow() === sonZeilenVor + 1, 'Abgelehnte Sonderabholungen legen keine Zeile an');
+kalenderNachziehen();
+ok(sonZeile[SP.EVENT - 1] && EVENTS[sonZeile[SP.EVENT - 1]].t === 'Bestellung: Freund – Sonderabholung · Halle', 'Kalender: Titel „Sonderabholung · Halle" – ' + (EVENTS[sonZeile[SP.EVENT - 1]] || {}).t);
+ok(/Sonderabholung, Ort: Halle/.test(EVENTS[sonZeile[SP.EVENT - 1]].desc || EVENTS[sonZeile[SP.EVENT - 1]].description || ''), 'Kalender: Beschreibung nennt den Ort');
+const sonVorTag = new Date(sonTag.getTime()); sonVorTag.setDate(sonVorTag.getDate() - 1);
+const zSon = { von: 0, bis: 0 };
+MAILS.length = 0;
+const nSon = bestellMailSenden_(SS, zSon, sonVorTag, ['x@example.org'], true);
+ok(nSon >= 1 && MAILS.length === 1 && MAILS[0].htmlBody.indexOf('Sonderabholung · Halle') > -1 && MAILS[0].body.indexOf('Sonderabholung · Halle') > -1, 'Bestell-Mail: Sonderabholung mit Ort');
+r = post({ aktion: 'dauer', id: 'B-HALLE001', an: true, pin: '4711' });
+ok(!r.ok && /Sonderabholung/.test(r.fehler), 'Dauerbestellung für eine Sonderabholung: abgelehnt');
+r = post({ aktion: 'aendern', id: 'B-HALLE001', mitarbeiter: 'Test-Ben', markt: 'Halle', datum: iso(tagMit(1, 1)), kunde: 'Freund', bestellung: '2 Lachs', sonder: true });
+ok(r.ok && r.bestellung.sonder === true && r.bestellung.datum === iso(tagMit(1, 1)) && sonZeile[SP.SONDER - 1] === 'Ja', 'Ändern: Sonderabholung auf Montag verlegt, bleibt Sonderabholung');
+r = post({ aktion: 'aendern', id: 'B-HALLE001', mitarbeiter: 'Test-Ben', markt: 'Celle', datum: iso(tagMit(3, 1)), kunde: 'Freund', bestellung: '2 Lachs' });
+ok(r.ok && r.bestellung.sonder === false && r.bestellung.markt === 'Celle' && sonZeile[SP.SONDER - 1] === '', 'Ändern: zurück zu einem normalen Markt, Markierung weg');
+r = post({ aktion: 'aendern', id: 'B-HALLE001', mitarbeiter: 'Test-Ben', markt: 'Halle', datum: iso(sonTag), kunde: 'Freund', bestellung: '2 Lachs', sonder: true });
+ok(r.ok && r.bestellung.sonder === true, 'Ändern: wieder Sonderabholung');
+sonZeile[SP.DAUER - 1] = 'jede Woche';
+sonZeile[SP.DATUM - 1] = new Date();
+const sonVorN = b.getLastRow();
+dauerNachziehen_(SS);
+ok(b.getLastRow() === sonVorN, 'Nachtlauf kopiert eine Sonderabholung nie als Dauerbestellung');
+sonZeile[SP.DAUER - 1] = '';
+
 // Altes Blatt mit nur 21 Spalten (Skript eingefügt, „Einrichten / prüfen" noch nicht ausgeführt)
 const alt21 = new FakeSheet('Bestellungen', b.d.map((z) => z.slice(0, 21)));
 alt21.maxCols = 21;

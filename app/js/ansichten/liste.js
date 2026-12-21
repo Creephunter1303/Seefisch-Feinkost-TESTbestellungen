@@ -10,7 +10,7 @@ import {
   wochentag, ausIso, TAGE_KURZ, TAGE_LANG, VORLAUF_TAGE,
 } from '../datum.js';
 import {
-  ansichtName, ansichtFuer, fuerAnsicht, sortieren, istErledigt, suchen, maerkteAmTag, mitSonntag,
+  ansichtName, ansichtFuer, fuerAnsicht, sortieren, istErledigt, suchen, maerkteAmTag, mitSonntag, istSonderAnsicht,
 } from '../logik.js';
 
 export function listeZeichnen(app) {
@@ -50,6 +50,17 @@ export function festeTage(montag) {
   return [1, 2, 3, 4, 5].map((i) => plusTage(montag, i));
 }
 
+/**
+ * Tage der Leiste: Di–Sa, dazu Sonntag (davor) und Montag, wenn dort eine Sonderabholung ansteht
+ * (z. B. Abholung in der Halle). Der Sonntag gehört – wie überall – zur Woche danach.
+ */
+export function wochenTage(app, montag) {
+  const mit = tageMitBestellung(app);
+  const heute = heuteIso();
+  const davor = [plusTage(montag, -1), montag].filter((t) => t >= heute && mit.has(t));
+  return davor.concat(festeTage(montag));
+}
+
 /** Erste und letzte Woche, durch die man wischen kann (aktuelle Woche … Woche, in der der Vorlauf endet). */
 export function wochenGrenzen() {
   const heute = heuteIso();
@@ -79,7 +90,7 @@ export function tagAnpassen(app) {
   if (!z.konfig || z.zeitraum !== 'tag') return;
   const mitBestellung = tageMitBestellung(app);
   if (waehlbar(app, z.tag, mitBestellung)) return;
-  const ziel = festeTage(anzeigeWoche(z.tag)).find((t) => waehlbar(app, t, mitBestellung));
+  const ziel = wochenTage(app, anzeigeWoche(z.tag)).find((t) => waehlbar(app, t, mitBestellung));
   if (ziel) z.tag = ziel;
 }
 
@@ -90,8 +101,9 @@ export function wocheWechseln(app, richtung) {
   const neu = plusTage(anzeigeWoche(z.tag), 7 * richtung);
   if (neu < g.erste || neu > g.letzte) return false;
   const mitBestellung = tageMitBestellung(app);
-  const tage = festeTage(neu);
-  const gleicherTag = plusTage(neu, (wochentag(z.tag) + 6) % 7);
+  const tage = wochenTage(app, neu);
+  // Sonntag steht vor dem Montag der Woche (nicht dahinter), sonst würde die Leiste eine Woche weiterspringen.
+  const gleicherTag = wochentag(z.tag) === 0 ? plusTage(neu, -1) : plusTage(neu, (wochentag(z.tag) + 6) % 7);
   let ziel = waehlbar(app, gleicherTag, mitBestellung) ? gleicherTag : tage.find((t) => waehlbar(app, t, mitBestellung));
   if (!ziel) ziel = tage.find((t) => t >= heuteIso()) || neu;
   app.tagSetzen(ziel);
@@ -149,7 +161,7 @@ export function tagWechseln(app, richtung) {
 
 function kopfZeile(app) {
   const z = app.zustand;
-  const symbol = z.ansicht.typ === 'alle' ? 'karte' : z.ansicht.typ === 'markt' ? 'ort' : 'lkw';
+  const symbol = z.ansicht.typ === 'alle' ? 'karte' : z.ansicht.typ === 'markt' || istSonderAnsicht(z.ansicht) ? 'ort' : 'lkw';
   return h('div', { class: 'kopf-zeile' },
     h('button', {
       type: 'button', class: 'fahrzeug',
@@ -219,14 +231,15 @@ function wochenleiste(app) {
   const g = wochenGrenzen();
   const offen = offenProTag(app);
   const mitBestellung = tageMitBestellung(app);
+  const tage = wochenTage(app, woche);
   const zurueck = woche > g.erste;
   const vor = woche < g.letzte;
   const pfeil = (name, geht) => h('span', { class: 'wisch-pfeil' + (geht ? '' : ' aus'), 'aria-hidden': 'true' },
     icon(name, { groesse: 20, strich: 2.6 }));
   const leiste = h('nav', { class: 'wochenleiste', 'aria-label': 'Woche – zum Wechseln wischen' },
     pfeil('pfeilLinks', zurueck),
-    h('div', { class: 'tage-fest' },
-      festeTage(woche).map((t) => tagKachel(app, t, offen.get(t) || 0, mitBestellung))),
+    h('div', { class: 'tage-fest', style: 'grid-template-columns: repeat(' + tage.length + ', minmax(0, 1fr))' },
+      tage.map((t) => tagKachel(app, t, offen.get(t) || 0, mitBestellung))),
     pfeil('pfeilRechts', vor),
     wochenKachel(app, woche));
   wischenEinrichten(leiste, app, { zurueck, vor });
@@ -415,7 +428,7 @@ function marktGruppen(app, amTag, maerkte, { klein = false, einklappen = app.erl
   return namen.flatMap((name) => {
     const vomMarkt = zettelSortieren(amTag.filter((b) => b.markt === name));
     return [
-      marktKopf(app, name, { klein, tag: amTag[0].datum }),
+      marktKopf(app, name, { klein, tag: amTag[0].datum, sonder: vomMarkt.some((b) => b.sonder) }),
       // Markt ohne Bestellungen: nur der Kopf – darunter steht dann einfach nichts.
       vomMarkt.length > 0 && raster(app, vomMarkt, einklappen ? vomMarkt[0].datum + '|' + name : null),
     ].filter(Boolean);
@@ -440,9 +453,10 @@ function wocheOhneMarkt(app, tag) {
   const mitBestellung = tageMitBestellung(app);
   const woche = anzeigeWoche(tag);
   if (festeTage(woche).some((t) => waehlbar(app, t, mitBestellung))) return null;
+  const was = istSonderAnsicht(app.zustand.ansicht) ? 'Sonderabholungen' : 'Markttage';
   return ansichtName(app.zustand.ansicht) + (woche === wochenGrenzen().erste
-    ? ': diese Woche keine Markttage mehr'
-    : ': in KW ' + kalenderwoche(woche) + ' keine Markttage');
+    ? ': diese Woche keine ' + was + ' mehr'
+    : ': in KW ' + kalenderwoche(woche) + ' keine ' + was);
 }
 
 function leerTag(app, liste, tag, maerkte, wochenTitel) {
@@ -452,6 +466,7 @@ function leerTag(app, liste, tag, maerkte, wochenTitel) {
   let titel;
   if (wochenTitel) titel = wochenTitel;
   else if (maerkte.length) titel = (rel || 'Am ' + datumKurz(tag)) + ' keine Bestellungen ' + ansichtFuer(z.ansicht);
+  else if (istSonderAnsicht(z.ansicht)) titel = (rel || 'Am ' + datumKurz(tag)) + ' keine Sonderabholung';
   else if (z.ansicht.typ === 'alle') titel = (rel || 'Am ' + datumKurz(tag)) + ' ist kein Markttag';
   else if (z.ansicht.typ === 'markt') titel = z.ansicht.wert + ' findet ' + wann + ' nicht statt';
   else titel = z.ansicht.wert + ' hat ' + wann + ' keinen Markt';
@@ -478,7 +493,8 @@ function wocheBauen(app, liste) {
   const max = plusTage(heute, VORLAUF_TAGE);
   const start = anzeigeWoche(z.tag);
   const tage = [];
-  for (let i = 0; i < (mitSonntag(z.konfig) ? 7 : 6); i++) {
+  // i = -1: der Sonntag vor dem Montag (nur für Sonderabholungen, siehe wochenTage)
+  for (let i = -1; i < (mitSonntag(z.konfig) ? 7 : 6); i++) {
     const t = plusTage(start, i);
     if (t >= heute && t <= max) tage.push(t);
   }
@@ -489,6 +505,7 @@ function wocheBauen(app, liste) {
     const maerkte = maerkteAmTag(z.konfig, z.ansicht, t);
     const amTag = liste.filter((b) => b.datum === t);
     if (!maerkte.length && !amTag.length) continue;
+    if (t === plusTage(start, -1) && !amTag.length) continue;   // Sonntag davor nur mit Sonderabholung
     gezeigt++;
     const rel = relativerTag(t);
     teile.push(h('h2', { class: 'tag-titel' },
@@ -500,7 +517,9 @@ function wocheBauen(app, liste) {
   }
   if (!gezeigt) {
     teile.push(h('div', { class: 'leer' }, h('div', { class: 'leer-titel' },
-      ansichtName(z.ansicht) + (start === g.erste ? ': diese Woche keine Markttage mehr' : ': in dieser Woche keine Markttage'))));
+      ansichtName(z.ansicht) + (istSonderAnsicht(z.ansicht)
+        ? (start === g.erste ? ': diese Woche keine Sonderabholungen mehr' : ': in dieser Woche keine Sonderabholungen')
+        : (start === g.erste ? ': diese Woche keine Markttage mehr' : ': in dieser Woche keine Markttage')))));
   }
   return teile;
 }

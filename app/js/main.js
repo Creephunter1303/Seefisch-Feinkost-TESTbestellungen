@@ -617,7 +617,7 @@ function bildschirmBeimStart() {
   }
   const a = zustand.ansicht;
   const ansichtGueltig = a && (a.typ === 'alle' ||
-    (a.typ === 'fahrzeug' && fahrzeugeZurAuswahl(zustand.konfig).includes(a.wert)) ||
+    (a.typ === 'fahrzeug' && fahrzeugeZurAuswahl(zustand.konfig, undefined, zustand.bestellungen).includes(a.wert)) ||
     (a.typ === 'markt' && zustand.konfig.maerkte.some((m) => m.name === a.wert)));
   if (!ansichtGueltig) zustand.ansicht = s;
   zustand.bildschirm = 'liste';

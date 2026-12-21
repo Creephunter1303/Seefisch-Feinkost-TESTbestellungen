@@ -38,12 +38,14 @@ export function fremdesFahrzeug(app, marktName, tag = null) {
 }
 
 /** Markt-Überschrift (F6 v3): Ort-Symbol, Name in Großbuchstaben, ggf. dezent das Fahrzeug. Kein Zähler. */
-export function marktKopf(app, name, { klein = false, tag = null } = {}) {
-  const fz = fremdesFahrzeug(app, name, tag);
+export function marktKopf(app, name, { klein = false, tag = null, sonder = false } = {}) {
+  // Sonderabholung: freier Ort statt Markt – kein Fahrzeug, dafür die Marke „Sonderabholung".
+  const fz = sonder ? null : fremdesFahrzeug(app, name, tag);
   return h('div', { class: 'markt-v3' + (klein ? ' klein' : '') },
     h('div', { class: 'markt-name' },
       icon('ort', { groesse: 20, strich: 2.2 }),
       h('h2', null, name)),
+    sonder && h('span', { class: 'sonder-marke' }, 'Sonderabholung'),
     fz && h('span', { class: 'fz' }, icon('lkw', { groesse: 18 }), fz));
 }
 

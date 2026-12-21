@@ -15,6 +15,7 @@
 //   konfig.paketnummern = Schalter „Paketnummern" aus dem Blatt „Einstellungen" (fehlt bei älterem Backend = aus).
 //   konfig.paketPin = „Paketnummern nur mit PIN" (false = alle Tablets dürfen eintragen; fehlt = mit PIN).
 //   Bestellungen tragen dann `paket` (Zahl oder ''); doppelt = [{ kunde, markt }] mit derselben Nummer am selben Tag.
+//   Bestellungen tragen `sonder` (true = Sonderabholung: `markt` ist ein frei getippter Ort, Datum frei; neu/aendern: `sonder: true` senden).
 //   ausfall/zusatz = Sondertermine (können bei älterem Backend fehlen); neu/aendern: `abweichend: true` erlaubt einen Tag außerhalb der Markttage.
 // Fehler: Verbindungsfehler (nichts gespeichert, erneut versuchen; Unterart Zugangsfehler = Tablet
 // gesperrt) oder Serverfehler (abgelehnt). Neu-Anlage ist idempotent (gleiche Bestell-ID).
