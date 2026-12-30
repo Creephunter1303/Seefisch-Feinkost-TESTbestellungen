@@ -155,7 +155,7 @@ function abmeldenHinweis(app) {
   const n = app.warteschlange.anzahl();
   return [
     h('p', { class: 'hinweis-text' },
-      'Admin-PIN eingeben, um dieses Tablet von der Google-Tabelle zu trennen. Danach zeigt es nur noch ' +
+      'Admin-PIN eingeben, um dieses Tablet von ' + (app.istSupabase ? 'Supabase' : 'der Google-Tabelle') + ' zu trennen. Danach zeigt es nur noch ' +
       'Beispieldaten, bis es mit dem Einrichtungs-Link neu eingerichtet wird.'),
     n > 0 && h('div', { class: 'meldung fehler' },
       '⚠ ' + n + (n === 1 ? ' Änderung ist' : ' Änderungen sind') + ' noch nicht gesendet und ginge' + (n === 1 ? '' : 'n') + ' verloren.'),

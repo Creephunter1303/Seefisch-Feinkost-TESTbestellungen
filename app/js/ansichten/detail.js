@@ -18,7 +18,7 @@ export function detailZeichnen(app) {
       h('div', { class: 'inhalt schmal' },
         h('div', { class: 'leer' },
           h('div', { class: 'leer-titel' }, 'Diese Bestellung ist nicht (mehr) in der Übersicht.'),
-          h('p', { class: 'leer-text' }, 'Vergangene Bestellungen stehen nur in der Google-Tabelle.'),
+          h('p', { class: 'leer-text' }, 'Vergangene Bestellungen stehen nur in ' + (app.istSupabase ? 'Supabase' : 'der Google-Tabelle') + '.'),
           h('button', { type: 'button', class: 'knopf', onclick: () => app.zurueck() }, 'Zurück zur Übersicht'))));
   }
 

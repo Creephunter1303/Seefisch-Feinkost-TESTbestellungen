@@ -9,3 +9,7 @@ lokal/
 # System
 .DS_Store
 __pycache__/
+
+# Supabase CLI (Verknüpfung, Zwischenstände)
+supabase/.temp/
+supabase/.branches/

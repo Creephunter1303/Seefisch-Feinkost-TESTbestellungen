@@ -22,6 +22,8 @@
 
 import { DemoDaten } from './demo.js';
 import { AppsScriptDaten } from './appsscript.js';
+import { SupabaseDaten, SUPABASE_ADRESSE } from './supabase.js';
+import { TEST } from '../umgebung.js';
 import { lesen, schreiben, loeschen } from '../speicher.js';
 
 const VERBINDUNG = 'verbindung';
@@ -29,7 +31,7 @@ const VERBINDUNG = 'verbindung';
 /** Echte Anbindung, sobald das Tablet über einen Einrichtungs-Link eingerichtet ist – sonst Prototyp. */
 export function datenquelleErstellen() {
   const v = lesen(VERBINDUNG);
-  if (v && v.api && v.schluessel) return new AppsScriptDaten(v);
+  if (v && v.api && v.schluessel) return SUPABASE_ADRESSE.test(v.api) ? new SupabaseDaten(v) : new AppsScriptDaten(v);
   return new DemoDaten();
 }
 
@@ -51,9 +53,11 @@ export function linkPruefen(text) {
   const schluessel = p.get('k') || '';
   // Nur echte Google-Apps-Script-Adressen annehmen (kein Umleiten auf fremde Server).
   const google = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(api);
+  // Supabase vorerst nur in der Testversion – die echte App lehnt solche Links ab.
+  const supabase = TEST && SUPABASE_ADRESSE.test(api);
   // Nur beim Testen am Mac: Test-Server auf localhost erlauben.
   const lokal = ['localhost', '127.0.0.1'].includes(location.hostname) && /^http:\/\/127\.0\.0\.1:\d+\/$/.test(api);
-  if (!(google || lokal)) return { fehler: 'Die Adresse im Link ist keine Google-Apps-Script-Adresse. Bitte den Link neu aus der Tabelle kopieren.' };
+  if (!(google || supabase || lokal)) return { fehler: 'Die Adresse im Link ist keine Google-Apps-Script-Adresse. Bitte den Link neu aus der Tabelle kopieren.' };
   if (schluessel.length < 16) return { fehler: 'Der Schlüssel im Link ist unvollständig. Bitte den ganzen Link neu aus der Tabelle kopieren.' };
   return { api, schluessel };
 }

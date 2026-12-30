@@ -4,7 +4,7 @@
 // Bei jeder Änderung an der App VERSION erhöhen (und APP_VERSION in js/version.js),
 // sonst bekommen die Tablets die neue Version nicht.
 
-const VERSION = '0.9.6';
+const VERSION = '0.10.0';
 // Die Testversion (erster Teil der Adresse enthält „test") teilt sich die Internetadresse mit der echten App – eigener Name,
 // damit die beiden sich beim Aufräumen nicht gegenseitig den Zwischenspeicher löschen.
 const PRAEFIX = /test/i.test(self.location.pathname.split('/')[1] || '') ? 'seefisch-test-' : 'seefisch-app-';
@@ -40,6 +40,7 @@ const DATEIEN = [
   './js/daten/fehler.js',
   './js/daten/demo.js',
   './js/daten/appsscript.js',
+  './js/daten/supabase.js',
   './js/daten/beispieldaten.js',
   './js/ansichten/liste.js',
   './js/ansichten/formular.js',

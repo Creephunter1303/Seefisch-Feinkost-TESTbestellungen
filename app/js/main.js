@@ -58,7 +58,7 @@ const zustand = {
   gesperrt: false,   // Schlüssel ungültig / Tablet in der Tabelle gesperrt
 };
 
-const app = { zustand, istDemo: !!dq.istDemo };
+const app = { zustand, istDemo: !!dq.istDemo, istSupabase: !!dq.istSupabase };
 
 app.warteschlange = new Warteschlange(dq, {
   beiErfolg: (b, antwort, eintrag) => {
@@ -556,7 +556,7 @@ function startFehlerZeigen() {
     wurzel.replaceChildren(h('div', { class: 'leer start-fehler' },
       h('div', { class: 'leer-titel' }, '⚠ Dieses Tablet ist gesperrt'),
       h('p', { class: 'leer-text' },
-        'In der Tabelle (Blatt „Tablets") ist es gesperrt oder hat einen neuen Schlüssel bekommen. ' +
+        (app.istSupabase ? 'In Supabase' : 'In der Tabelle (Blatt „Tablets")') + ' ist es gesperrt oder hat einen neuen Schlüssel bekommen. ' +
         'Bitte den aktuellen Einrichtungs-Link öffnen oder hier einfügen.'),
       linkEinfuegen(),
       erneut));
@@ -587,7 +587,7 @@ async function start() {
   await app.aktualisieren();
   if (!zustand.konfig) { startFehlerZeigen(); return; }
   if (neuEingerichtet) {
-    toast('✓ Verbunden mit der Google-Tabelle' + (zustand.tablet ? ' · Tablet „' + zustand.tablet.name + '"' : '') + '.', { dauer: 7000 });
+    toast('✓ Verbunden mit ' + (app.istSupabase ? 'Supabase' : 'der Google-Tabelle') + (zustand.tablet ? ' · Tablet „' + zustand.tablet.name + '"' : '') + '.', { dauer: 7000 });
   }
   if (!letzter || !letzter.konfig) { bildschirmBeimStart(); render(); }
 

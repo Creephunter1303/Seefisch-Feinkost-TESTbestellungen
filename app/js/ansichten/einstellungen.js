@@ -97,7 +97,7 @@ export function einstellungenZeichnen(app) {
         app.istDemo
           ? [h('p', null, 'Modus: ', h('strong', null, 'Prototyp mit Beispieldaten'), ' – zum echten Betrieb den Einrichtungs-Link aus der Tabelle (Blatt „Tablets") öffnen oder hier einfügen.'),
             linkEinfuegen()]
-          : h('p', null, 'Verbunden mit der Google-Tabelle als Tablet ', h('strong', null, '„' + app.tabletName() + '"'), '.'),
+          : h('p', null, 'Verbunden mit ' + (app.istSupabase ? 'Supabase' : 'der Google-Tabelle') + ' als Tablet ', h('strong', null, '„' + app.tabletName() + '"'), '.'),
         h('p', null, 'Standard-Ansicht beim Öffnen: ', h('strong', null, ansichtName(z.standard))),
         h('p', { class: 'hinweis-text' }, 'Vorübergehend umschalten geht jederzeit oben links. Am nächsten Tag zeigt das Tablet automatisch wieder seine Standard-Ansicht.'),
         h('button', { type: 'button', class: 'knopf breit', onclick: () => app.overlayOeffnen('pin') }, icon('schloss', { groesse: 22 }), 'Standard ändern (Admin-PIN)'),
@@ -175,8 +175,8 @@ function geschwindigkeit(app) {
       h('strong', null, titel),
       h('span', null, 'zuletzt ' + sek(letzte.gesamt) + (liste.length > 1 ? ' · Schnitt ' + sek(schnitt) + ' (' + liste.length + '×)' : '')),
       letzte.server !== null && letzte.server !== undefined && h('span', { class: 'hinweis-text' },
-        'Davon im Google-Skript ' + sek(letzte.server) + (schritte ? ' (' + schritte + ')' : '') +
-        ' · Netz und Start bei Google ' + sek(Math.max(0, letzte.gesamt - letzte.server))));
+        (app.istSupabase ? 'Davon auf dem Server ' : 'Davon im Google-Skript ') + sek(letzte.server) + (schritte ? ' (' + schritte + ')' : '') +
+        (app.istSupabase ? ' · Netz und Start ' : ' · Netz und Start bei Google ') + sek(Math.max(0, letzte.gesamt - letzte.server))));
   }).filter(Boolean);
   if (!zeilen.length) {
     return abschnitt('Geschwindigkeit',
@@ -184,7 +184,7 @@ function geschwindigkeit(app) {
   }
   // Eingeklappt, damit die Liste die Einstellungen nicht füllt; bleibt offen bis zum Neuladen.
   return abschnitt('Geschwindigkeit',
-    h('p', { class: 'hinweis-text' }, 'So lange hat dieses Tablet zuletzt auf die Google-Tabelle gewartet. Die Werte bleiben nur auf diesem Tablet.'),
+    h('p', { class: 'hinweis-text' }, 'So lange hat dieses Tablet zuletzt auf ' + (app.istSupabase ? 'Supabase' : 'die Google-Tabelle') + ' gewartet. Die Werte bleiben nur auf diesem Tablet.'),
     h('button', {
       type: 'button', class: 'mehr-knopf', 'aria-expanded': messwerteOffen ? 'true' : 'false',
       onclick: () => { messwerteOffen = !messwerteOffen; app.render(); },

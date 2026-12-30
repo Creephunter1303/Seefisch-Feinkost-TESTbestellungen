@@ -1,0 +1,11 @@
+# Supabase für die Testversion der Bestell-App. Anleitung: docs/supabase-einrichten.md
+# Hier stehen nie Schlüssel oder Passwörter. „supabase config push" wird nicht benutzt.
+project_id = "bestellungen-test"
+
+[functions.bestellungen]
+# Die Tablets melden sich nicht bei Supabase an. Die Function prüft bei jeder Anfrage selbst den Tablet-Schlüssel.
+verify_jwt = false
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
