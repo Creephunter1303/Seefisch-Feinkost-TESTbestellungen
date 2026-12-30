@@ -57,9 +57,21 @@ export function linkPruefen(text) {
   const supabase = TEST && SUPABASE_ADRESSE.test(api);
   // Nur beim Testen am Mac: Test-Server auf localhost erlauben.
   const lokal = ['localhost', '127.0.0.1'].includes(location.hostname) && /^http:\/\/127\.0\.0\.1:\d+\/$/.test(api);
-  if (!(google || supabase || lokal)) return { fehler: 'Die Adresse im Link ist keine Google-Apps-Script-Adresse. Bitte den Link neu aus der Tabelle kopieren.' };
+  if (!(google || supabase || lokal)) return { fehler: TEST
+    ? 'Die Adresse im Link gehört weder zum Google-Skript noch zu Supabase. Bitte den ganzen Link neu kopieren.'
+    : 'Die Adresse im Link ist keine Google-Apps-Script-Adresse. Bitte den Link neu aus der Tabelle kopieren.' };
   if (schluessel.length < 16) return { fehler: 'Der Schlüssel im Link ist unvollständig. Bitte den ganzen Link neu aus der Tabelle kopieren.' };
   return { api, schluessel };
+}
+
+/** Anderer Schlüssel = Wartendes wird verworfen. Dann vorher fragen, nie still. → null = weitermachen, sonst Fehlertext. */
+function wartendesPruefen({ schluessel }) {
+  const bisher = lesen(VERBINDUNG);
+  const n = bisher && bisher.schluessel !== schluessel ? lesen('warteschlange', []).length : 0;
+  if (!n) return null;
+  const text = n === 1 ? '1 Änderung ist' : n + ' Änderungen sind';
+  return window.confirm(text + ' noch nicht gesendet. Beim Wechsel der Verbindung geht das verloren.\n\nTrotzdem neu verbinden?')
+    ? null : text + ' noch nicht gesendet. Bitte erst senden lassen, dann den Link noch einmal öffnen.';
 }
 
 function verbindungSpeichern({ api, schluessel }) {
@@ -82,7 +94,8 @@ export function einrichtungAusLink() {
   if (!location.hash.includes('api=')) return null;
   const v = linkPruefen(location.hash);
   history.replaceState(null, '', location.pathname + location.search);
-  if (v.fehler) return v.fehler;
+  const fehler = v.fehler || wartendesPruefen(v);
+  if (fehler) return fehler;
   verbindungSpeichern(v);
   return null;
 }
@@ -93,7 +106,8 @@ export function einrichtungAusLink() {
  */
 export function einrichtungAusText(text) {
   const v = linkPruefen(text);
-  if (v.fehler) return v.fehler;
+  const fehler = v.fehler || wartendesPruefen(v);
+  if (fehler) return fehler;
   verbindungSpeichern(v);
   return null;
 }
