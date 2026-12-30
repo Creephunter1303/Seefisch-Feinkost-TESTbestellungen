@@ -1,6 +1,17 @@
-# Testversion mit Supabase statt Google-Tabelle
+# Bestell-App mit Supabase statt Google-Tabelle
 
-Gilt **nur für die Testversion** (violetter Rahmen). Die echte App auf den Tablets nimmt Supabase-Links gar nicht an.
+Im selben Supabase-Projekt gibt es zwei getrennte Bereiche mit gleich benannten Tabellen:
+
+| | `test` | `live` |
+|---|---|---|
+| Wofür | Testversion (violetter Rahmen) | echte App, **vorbereitet, noch nicht in Benutzung** |
+| Inhalt | erfundene Bestellungen | nur Fahrzeuge und Märkte, sonst leer |
+| Schnittstelle | `bestellungen-test` | `bestellungen` |
+
+**Bereich wechseln:** Table Editor → links über der Tabellenliste das Auswahlfeld **schema** → `test` oder `live`.
+Vor jeder Änderung kurz hinschauen, was dort steht. `public` ist leer und wird nicht gebraucht.
+
+Die echte App auf den Tablets läuft weiter mit der Google-Tabelle und nimmt Supabase-Links gar nicht an.
 Bitte nur **erfundene Kunden** eintragen, bis Backups und das automatische Löschen von Namen und Nummern fertig sind.
 
 ## 1. Einmal einrichten
@@ -14,15 +25,15 @@ Bitte nur **erfundene Kunden** eintragen, bis Backups und das automatische Lösc
 
 Supabase → Projekt `bestellungen-test` → links **SQL Editor** → eintippen, eigene 4 Ziffern einsetzen → **Run**:
 
-    select admin_pin_setzen('0000');
+    select test.admin_pin_setzen('0000');
 
 Danach die Abfrage im SQL Editor **löschen** (links in der Liste → drei Punkte → Delete), sonst steht die PIN dort lesbar.
 In der Datenbank liegt sie nur verschlüsselt (Hash). Nach 5 falschen PINs macht das Tablet 15 Minuten Pause.
 
 ## 3. Tablet verbinden
 
-1. SQL Editor → `select tablet_link('Seico');` → **Run**. Der Name ist frei wählbar.
-2. Auf dem Gerät zuerst die Testversion öffnen und oben die Versionsnummer prüfen (mindestens 0.10). Dann den ganzen Link
+1. SQL Editor → `select test.tablet_link('Seico');` → **Run**. Der Name ist frei wählbar.
+2. Auf dem Gerät zuerst die Testversion öffnen und oben die Versionsnummer prüfen (mindestens 0.10.3). Dann den ganzen Link
    kopieren und im selben Browser öffnen. Ist die Testversion als App auf dem Home-Bildschirm: dort
    **Einstellungen → Tablet abmelden** (Admin-PIN der bisherigen Verbindung), dann erscheint das Feld **Einrichtungs-Link einfügen**.
 3. Unten erscheint „✓ Verbunden mit Supabase".
@@ -34,7 +45,7 @@ dann gilt der alte Link nicht mehr.
 
 ## 4. Mitarbeiter, Märkte, Sondertermine pflegen
 
-Alles unter **Table Editor**. Änderungen sind auf den Tablets nach spätestens 3 Minuten da (oder oben auf „Aktuell" tippen).
+Alles unter **Table Editor**, zuerst oben den Bereich (**schema**) wählen. Änderungen sind auf den Tablets nach spätestens 3 Minuten da (oder oben auf „Aktuell" tippen).
 
 | Was | Tabelle | So geht's |
 |---|---|---|
@@ -59,6 +70,8 @@ Bestellungen aus Supabase wandern nicht in die Google-Tabelle.
 
 | Problem | Lösung |
 |---|---|
+| Tabellen sind weg | Im Table Editor steht das Auswahlfeld **schema** auf `public` → `test` oder `live` wählen |
+| „function tablet_link does not exist" | Bereich davor schreiben: `test.tablet_link(...)` |
 | Es kommen weiter die Bestellungen aus Google | Der Link wurde nicht übernommen (Einstellungen → „Dieses Tablet" nennt die Verbindung). Link noch einmal öffnen |
 | „Dieses Tablet ist gesperrt" | `tablets` → `aktiv` prüfen, sonst neuen Link erzeugen (Punkt 3) |
 | „Keine Verbindung", obwohl Internet da ist | Gratis-Projekte pausieren nach etwa 1 Woche ohne Nutzung: Supabase → Projekt → **Restore** |
@@ -71,7 +84,12 @@ Bestellungen aus Supabase wandern nicht in die Google-Tabelle.
 - Vor jedem Hochladen die Projekt-Kennung prüfen – nur `bestellungen-test`, nie Temperaturen oder `waagen-export`.
   Immer `--remote=<Kennung>` angeben. Kennung und Links nie ins Repo.
 - Datenbank: `supabase db push --remote=<Kennung> --include-seed` (vorher mit `--dry-run`).
-  Function: `supabase functions deploy bestellungen --remote=<Kennung> --use-api --no-verify-jwt`.
-  Danach einmal `einstellungen.function_adresse` setzen.
+  Functions: `supabase functions deploy bestellungen-test --remote=<Kennung> --use-api --no-verify-jwt --yes`, `bestellungen` (live) nur nach
+  „live schalten" von Max. Gemeinsamer Code: `supabase/functions/_shared/`.
+- Jede Function hat einen eigenen Datenbank-Zugang (`bestellungen_test`, `bestellungen_live`), der nur seinen Bereich darf. Passwörter liegen als
+  Function-Secret `DB_PASSWORT_TEST` / `DB_PASSWORT_LIVE`. Neu setzen: `alter role … password` und `supabase secrets set` mit demselben Wert.
+- Änderungen an Tabellen oder Funktionen immer in einer Migration für beide Bereiche; der Test vergleicht den Aufbau.
+- `live.einstellungen.function_adresse` ist absichtlich leer: Solange gibt es keine Links für die echte App.
+- Zurück zum Stand vor der Trennung: `werkzeuge/supabase_zurueck.sql` (Schritte stehen oben in der Datei).
 - Schon hochgeladene Migrationen nie ändern, immer eine neue Datei anlegen.
-- Nachtlauf abschalten: `select cron.unschedule('dauerbestellungen');`
+- Nachtlauf abschalten: `select cron.unschedule('dauerbestellungen-test');` (bzw. `-live`).

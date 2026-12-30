@@ -13,6 +13,9 @@ export interface Db {
   /** Alles oder nichts. Innerhalb nur das übergebene `tx` benutzen. */
   transaktion<T>(tun: (tx: Db) => Promise<T>): Promise<T>;
 }
+/** In den Abfragen steht „bereich.tabelle" – hier wird daraus test.tabelle oder live.tabelle. */
+export type Bereich = 'test' | 'live';
+export const imBereich = (sql: string, bereich: Bereich) => sql.replace(/\bbereich\./g, bereich + '.');
 export type Anfrage = Record<string, unknown>;
 export type Antwort = Record<string, unknown> & { ok: boolean };
 interface Tablet { id: number; name: string }
@@ -63,20 +66,20 @@ async function tabletPruefen(db: Db, schluessel: unknown): Promise<Tablet | null
   if (s.length < 16 || s.length > 200) return null;
   const [t] = await db.abfrage(
     `select id, name, coalesce(zuletzt_gesehen < now() - interval '10 minutes', true) as merken
-     from public.tablets where schluessel_hash = $1 and aktiv`, [await sha256(s)]);
+     from bereich.tablets where schluessel_hash = $1 and aktiv`, [await sha256(s)]);
   if (!t) return null;
-  if (t.merken) await db.abfrage('update public.tablets set zuletzt_gesehen = now() where id = $1', [t.id]);
+  if (t.merken) await db.abfrage('update bereich.tablets set zuletzt_gesehen = now() where id = $1', [t.id]);
   return { id: Number(t.id), name: t.name };
 }
 
 async function konfigLaden(db: Db, heute: string): Promise<Konfig> {
   const [mitarbeiter, maerkte, fahrzeuge, sondertermine, einstellungen] = await Promise.all([
-    db.abfrage('select name from public.mitarbeiter where aktiv order by reihenfolge, name'),
-    db.abfrage('select name, tage, fahrzeug from public.maerkte where aktiv order by reihenfolge, name'),
-    db.abfrage('select name from public.fahrzeuge order by name'),
-    db.abfrage(`select markt, faellt_aus_am::text as ausfall, findet_statt_am::text as zusatz, fahrzeug from public.sondertermine
+    db.abfrage('select name from bereich.mitarbeiter where aktiv order by reihenfolge, name'),
+    db.abfrage('select name, tage, fahrzeug from bereich.maerkte where aktiv order by reihenfolge, name'),
+    db.abfrage('select name from bereich.fahrzeuge order by name'),
+    db.abfrage(`select markt, faellt_aus_am::text as ausfall, findet_statt_am::text as zusatz, fahrzeug from bereich.sondertermine
       where faellt_aus_am >= $1::date or findet_statt_am >= $1::date order by id`, [heute]),
-    db.abfrage('select paketnummern, paketnummern_nur_mit_pin from public.einstellungen'),
+    db.abfrage('select paketnummern, paketnummern_nur_mit_pin from bereich.einstellungen'),
   ]);
   return konfigBauen({ mitarbeiter, maerkte, fahrzeuge, sondertermine, einstellungen: einstellungen[0] } as Rohdaten, heute);
 }
@@ -95,7 +98,7 @@ function alsBestellung(z: Zeile) {
 
 /** Bestellung lesen und bis zum Ende der Transaktion festhalten (zwei Tablets gleichzeitig). */
 async function holen(tx: Db, id: unknown): Promise<Zeile> {
-  const [z] = await tx.abfrage(`select ${SPALTEN} from public.bestellungen where id = $1 for update`, [text(id)]);
+  const [z] = await tx.abfrage(`select ${SPALTEN} from bereich.bestellungen where id = $1 for update`, [text(id)]);
   if (!z) throw new Ablehnung(NICHT_GEFUNDEN);
   return z;
 }
@@ -103,7 +106,7 @@ async function holen(tx: Db, id: unknown): Promise<Zeile> {
 async function setzen(tx: Db, id: string, felder: Zeile): Promise<Zeile> {
   const namen = Object.keys(felder); // feste Spaltennamen aus diesem Modul, nie aus der Anfrage
   const [z] = await tx.abfrage(
-    `update public.bestellungen set ${namen.map((n, i) => `${n} = $${i + 2}`).join(', ')} where id = $1 returning ${SPALTEN}`,
+    `update bereich.bestellungen set ${namen.map((n, i) => `${n} = $${i + 2}`).join(', ')} where id = $1 returning ${SPALTEN}`,
     [id, ...namen.map((n) => felder[n])]);
   return z;
 }
@@ -114,14 +117,14 @@ const kurz = (z: { markt: string; datum: string; sonder: boolean }) =>
 
 async function protokoll(tx: Db, k: Kontext, id: string, aktion: string, mitarbeiter: string, details: string) {
   await tx.abfrage(
-    'insert into public.protokoll (bestell_id, aktion, mitarbeiter, details, geraet, tablet) values ($1, $2, $3, $4, $5, $6)',
+    'insert into bereich.protokoll (bestell_id, aktion, mitarbeiter, details, geraet, tablet) values ($1, $2, $3, $4, $5, $6)',
     [id, aktion, mitarbeiter, details, text(k.a.geraet, 60), k.tablet.name]);
 }
 
 async function laden({ db, a, tablet, heute, messen }: Kontext): Promise<Antwort> {
   const [konfig, zeilen] = await Promise.all([
     konfigLaden(db, heute),
-    db.abfrage(`select ${SPALTEN} from public.bestellungen where datum >= $1::date order by nr`, [heute]),
+    db.abfrage(`select ${SPALTEN} from bereich.bestellungen where datum >= $1::date order by nr`, [heute]),
   ]);
   messen('lesen');
   const bestellungen = zeilen.map(alsBestellung);
@@ -135,7 +138,7 @@ async function laden({ db, a, tablet, heute, messen }: Kontext): Promise<Antwort
 async function sonderterminEintragen(tx: Db, k: Kontext, p: Felder, konfig: Konfig) {
   if (!p.abweichend) return {};
   const fahrzeug = konfig.fahrzeuge.includes(text(k.a.fahrzeug)) ? text(k.a.fahrzeug) : null;
-  await tx.abfrage('insert into public.sondertermine (markt, findet_statt_am, fahrzeug, notiz) values ($1, $2::date, $3, $4)',
+  await tx.abfrage('insert into bereich.sondertermine (markt, findet_statt_am, fahrzeug, notiz) values ($1, $2::date, $3, $4)',
     [p.markt, p.datum, fahrzeug, `vom Tablet „${k.tablet.name}" eingetragen (${p.mitarbeiter}, ${datumDeutsch(k.heute)})`]);
   return { konfig: await konfigLaden(tx, k.heute), sondertermin: true };
 }
@@ -149,7 +152,7 @@ async function neu(k: Kontext): Promise<Antwort> {
   messen('konfig');
   const antwort = await db.transaktion(async (tx) => {
     const [z] = await tx.abfrage(
-      `insert into public.bestellungen (id, datum, markt, kunde, bestellung, kontakt, kommentar, erfasst_von, erfasst_ueber, sonder, geraet)
+      `insert into bereich.bestellungen (id, datum, markt, kunde, bestellung, kontakt, kommentar, erfasst_von, erfasst_ueber, sonder, geraet)
        values ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11) on conflict (id) do nothing returning ${SPALTEN}`,
       [id, p.datum, p.markt, p.kunde, p.bestellung, p.kontakt, p.kommentar, p.mitarbeiter, tablet.name, p.sonder, text(a.geraet, 60)]);
     // Schon angekommen (App hat nach Zeitüberschreitung erneut gesendet) → nichts doppelt anlegen.
@@ -252,7 +255,7 @@ async function paketSetzen(k: Kontext): Promise<Antwort> {
         kurz(alt as Felder) + (alt.paket !== null ? ` (vorher ${alt.paket})` : ''));
     }
     const doppelt = nr === null ? [] : await tx.abfrage(
-      `select kunde, markt from public.bestellungen
+      `select kunde, markt from bereich.bestellungen
        where id <> $1 and datum = $2::date and paket = $3 and status <> 'storniert' order by nr`, [alt.id, alt.datum, nr]);
     return { ok: true, bestellung: alsBestellung(z), ...(doppelt.length ? { doppelt } : {}) };
   });
@@ -265,7 +268,7 @@ const PIN_FEHLT = 'In Supabase ist noch keine Admin-PIN hinterlegt.';
 
 /** Läuft bewusst außerhalb einer Transaktion: Der Fehlversuch muss auch bei einer Ablehnung gezählt bleiben. */
 async function pinErgebnis({ db, a, tablet }: Kontext): Promise<string> {
-  const [z] = await db.abfrage('select public.pin_pruefen($1::bigint, $2::text) as ergebnis', [tablet.id, text(a.pin, 20)]);
+  const [z] = await db.abfrage('select bereich.pin_pruefen($1::bigint, $2::text) as ergebnis', [tablet.id, text(a.pin, 20)]);
   return z.ergebnis;
 }
 
@@ -293,7 +296,7 @@ async function dauerSetzen(k: Kontext): Promise<Antwort> {
     const weitere = [];
     let folge = an ? '' : alt.folge;
     for (let i = 0; folge && i < 10; i++) {
-      const [f] = await tx.abfrage(`select ${SPALTEN} from public.bestellungen where id = $1 for update`, [folge]);
+      const [f] = await tx.abfrage(`select ${SPALTEN} from bereich.bestellungen where id = $1 for update`, [folge]);
       if (!f) break;
       if (f.dauer) weitere.push(alsBestellung(await setzen(tx, f.id, { dauer: false })));
       folge = f.folge;

@@ -2,8 +2,12 @@
 # Hier stehen nie Schlüssel oder Passwörter. „supabase config push" wird nicht benutzt.
 project_id = "bestellungen-test"
 
+# bestellungen = Bereich „live", bestellungen-test = Bereich „test"
 [functions.bestellungen]
 # Die Tablets melden sich nicht bei Supabase an. Die Function prüft bei jeder Anfrage selbst den Tablet-Schlüssel.
+verify_jwt = false
+
+[functions.bestellungen-test]
 verify_jwt = false
 
 [db.seed]

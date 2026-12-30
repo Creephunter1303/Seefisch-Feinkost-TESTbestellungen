@@ -1,10 +1,10 @@
 // Test der Supabase-Schnittstelle am Mac, ohne Supabase-Projekt. Aufruf im Projektordner:
 //   deno test -A werkzeuge/supabase_test/
 // Fälle aus werkzeuge/backend_test/test.js (ohne Kalender, Mails, Archiv) plus Schlüssel, PIN-Sperre, Rechte.
-import { bearbeiten } from '../../supabase/functions/bestellungen/aktionen.ts';
-import { antworten } from '../../supabase/functions/bestellungen/http.ts';
-import { heuteInDeutschland, plusTage, sha256, zeitpunktAusApp } from '../../supabase/functions/bestellungen/regeln.ts';
-import { datenbank } from './db.ts';
+import { bearbeiten } from '../../supabase/functions/_shared/aktionen.ts';
+import { antworten } from '../../supabase/functions/_shared/http.ts';
+import { heuteInDeutschland, plusTage, sha256, zeitpunktAusApp } from '../../supabase/functions/_shared/regeln.ts';
+import { alsZugang, datenbank } from './db.ts';
 
 const HEUTE = '2027-03-03'; // Mittwoch
 const KEY = 'TEST'.repeat(8);
@@ -19,19 +19,20 @@ function gleich(a: unknown, b: unknown, text: string) {
 
 async function umgebung() {
   const { pg, db } = await datenbank();
+  const zugang = alsZugang(pg, 'test'); // die Schnittstelle läuft wie in echt mit ihrem eingeschränkten Zugang
   for (const [name, k] of [['Seico', KEY], ['Firma', KEY2]]) {
-    await db.abfrage('insert into public.tablets (name, schluessel_hash) values ($1, $2)', [name, await sha256(k)]);
+    await db.abfrage('insert into test.tablets (name, schluessel_hash) values ($1, $2)', [name, await sha256(k)]);
   }
-  await db.abfrage("select public.admin_pin_setzen('4711')");
+  await db.abfrage("select test.admin_pin_setzen('4711')");
   // deno-lint-ignore no-explicit-any
-  const post = (o: Record<string, unknown>, heute = HEUTE): Promise<any> => bearbeiten(db, { schluessel: KEY, geraet: 'G-1', ...o }, heute);
+  const post = (o: Record<string, unknown>, heute = HEUTE): Promise<any> => bearbeiten(zugang, { schluessel: KEY, geraet: 'G-1', ...o }, heute);
   const bestellen = (id: string, o = {}) => post({
     aktion: 'neu', id, mitarbeiter: 'Test-Anna', markt: 'Stadtmarkt Celle', datum: '2027-03-06', kunde: 'Erfunden Eins',
     bestellung: '2 kg Lachs', kontakt: '0170 000', kommentar: 'eilig', ...o,
   });
-  const protokoll = () => db.abfrage('select * from public.protokoll order by id');
-  const anzahl = async () => Number((await db.abfrage('select count(*) as n from public.bestellungen'))[0].n);
-  return { pg, db, post, bestellen, protokoll, anzahl };
+  const protokoll = () => db.abfrage('select * from test.protokoll order by id');
+  const anzahl = async () => Number((await db.abfrage('select count(*) as n from test.bestellungen'))[0].n);
+  return { pg, db, zugang, post, bestellen, protokoll, anzahl };
 }
 const test = (name: string, tun: (u: Awaited<ReturnType<typeof umgebung>>) => Promise<void>) =>
   Deno.test({ name, sanitizeOps: false, sanitizeResources: false, fn: async () => {
@@ -45,26 +46,66 @@ test('Zugang: ohne, falscher, gesperrter Schlüssel', async ({ db, post }) => {
     ok(!r.ok && r.code === 'schluessel' && !r.bestellungen && !r.konfig, 'abgelehnt: ' + JSON.stringify(schluessel));
   }
   ok((await post({ aktion: 'laden' })).ok, 'richtiger Schlüssel');
-  await db.abfrage("update public.tablets set aktiv = false where name = 'Seico'");
+  await db.abfrage("update test.tablets set aktiv = false where name = 'Seico'");
   for (const aktion of ['laden', 'neu', 'pin', 'status']) ok((await post({ aktion })).code === 'schluessel', 'gesperrt: ' + aktion);
   ok((await post({ aktion: 'laden', schluessel: KEY2 })).ok, 'anderes Tablet läuft weiter');
 });
 
 test('Rechte: anon und authenticated kommen an nichts heran', async ({ pg }) => {
-  const tabellen = (await pg.query<{ t: string; rls: boolean }>("select relname as t, relrowsecurity as rls from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'")).rows;
+  const tabellen = (await pg.query<{ t: string; rls: boolean }>("select relname as t, relrowsecurity as rls from pg_class where relnamespace = 'test'::regnamespace and relkind = 'r'")).rows;
   ok(tabellen.length === 8 && tabellen.every((x) => x.rls), 'RLS überall an');
   const funktionen = ["admin_pin_setzen('0000')", "pin_pruefen(1, '4711')", "tablet_link('X')", 'dauer_nachziehen()', "markt_findet_statt('Uetze', '2027-03-04')"];
-  await pg.exec('create table public.spaeter (a int); create function public.spaeter_f() returns int language sql as $$ select 1 $$;');
+  await pg.exec('create table test.spaeter (a int); create function test.spaeter_f() returns int language sql as $$ select 1 $$;');
   for (const rolle of ['anon', 'authenticated']) {
     await pg.exec('set role ' + rolle);
-    for (const sql of [...tabellen.map((x) => `select * from public.${x.t}`), ...tabellen.map((x) => `delete from public.${x.t}`),
-      ...funktionen.map((f) => 'select public.' + f), 'select * from public.spaeter', 'select public.spaeter_f()']) {
+    for (const sql of [...tabellen.map((x) => `select * from test.${x.t}`), ...tabellen.map((x) => `delete from test.${x.t}`),
+      ...funktionen.map((f) => 'select test.' + f), 'select * from test.spaeter', 'select test.spaeter_f()']) {
       let code = '';
       try { await pg.query(sql); } catch (e) { code = (e as { code: string }).code; }
       ok(code === '42501', `${rolle} darf nicht: ${sql} (${code || 'ging durch'})`);
     }
     await pg.exec('reset role');
   }
+});
+
+test('Bereiche: gleicher Aufbau, jeder Zugang kommt nur an seinen', async ({ pg, db, bestellen }) => {
+  ok((await bestellen('B-AAAAAAAA')).ok, 'Testbestellung');
+  const spalten = async (b: string) => (await pg.query(`select table_name, column_name, data_type, is_nullable, is_identity from information_schema.columns
+    where table_schema = $1 order by table_name, ordinal_position`, [b])).rows;
+  gleich(await spalten('live'), await spalten('test'), 'gleiche Spalten');
+  const regeln = async (b: string) => (await pg.query(`select conrelid::regclass::text as t, contype::text as a, pg_get_constraintdef(oid) as d from pg_constraint
+    where connamespace = $1::regnamespace order by 1, 2, 3`, [b])).rows;
+  ok(JSON.stringify(await regeln('live')).replaceAll('live.', 'test.') === JSON.stringify(await regeln('test')), 'gleiche Regeln und Verweise');
+  const funktionen = async (b: string) => (await pg.query<{ d: string }>('select pg_get_functiondef(oid) as d from pg_proc where pronamespace = $1::regnamespace order by proname', [b])).rows.map((x) => x.d);
+  gleich((await funktionen('live')).map((d) => d.replaceAll('live.', 'test.')), (await funktionen('test')).map((d) => d.replace('/bestellungen-test$', '/bestellungen$')), 'gleiche Funktionen');
+  ok((await db.abfrage('select 1 from live.bestellungen')).length === 0, 'live bleibt leer');
+  ok((await db.abfrage('select 1 from live.maerkte')).length === 11 && !(await db.abfrage('select 1 from live.mitarbeiter')).length && !(await db.abfrage('select 1 from live.tablets')).length, 'live: nur Märkte und Fahrzeuge');
+  ok((await db.abfrage("select 1 from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'")).length === 0, 'public ist leer');
+
+  // Der Test-Schlüssel gilt an der Live-Schnittstelle nicht.
+  ok((await bearbeiten(alsZugang(pg, 'live'), { aktion: 'laden', schluessel: KEY }, HEUTE)).code === 'schluessel', 'Test-Schlüssel bei live abgelehnt');
+
+  const tabellen = ['fahrzeuge', 'maerkte', 'mitarbeiter', 'sondertermine', 'einstellungen', 'tablets', 'bestellungen', 'protokoll'];
+  for (const [ich, fremd] of [['test', 'live'], ['live', 'test']]) {
+    await pg.exec('set role bestellungen_' + ich);
+    const verboten = tabellen.flatMap((t) => [`select 1 from ${fremd}.${t}`, `delete from ${fremd}.${t}`, `insert into ${fremd}.${t} default values`, `delete from ${ich}.${t}`]);
+    verboten.push(`select ${fremd}.pin_pruefen(1, '4711')`, `select ${fremd}.dauer_nachziehen()`, `select ${ich}.admin_pin_setzen('0000')`, `select ${ich}.tablet_link('X')`,
+      `select admin_pin_hash from ${ich}.einstellungen`, `update ${ich}.tablets set aktiv = true`, `select * from ${ich}.protokoll`);
+    for (const sql of verboten) {
+      let code = '';
+      try { await pg.query(sql); } catch (e) { code = (e as { code: string }).code; }
+      ok(code === '42501', `${ich} darf nicht: ${sql} (${code || 'ging durch'})`);
+    }
+    await pg.exec('reset role');
+  }
+});
+
+test('Rückweg: „test" zurück nach „public", Inhalt bleibt', async ({ pg, db, bestellen }) => {
+  await bestellen('B-AAAAAAAA');
+  await pg.exec(await Deno.readTextFile(new URL('../supabase_zurueck.sql', import.meta.url)));
+  ok((await db.abfrage('select 1 from public.bestellungen')).length === 1 && (await db.abfrage('select 1 from public.tablets')).length === 2, 'Inhalt da');
+  ok((await db.abfrage("select public.pin_pruefen(1, '4711') as e"))[0].e === 'richtig', 'PIN gilt weiter');
+  await db.abfrage("select public.dauer_nachziehen('2027-03-03')");
 });
 
 test('Laden: Konfiguration wie beim Google-Skript, „unverändert"', async ({ post, bestellen }) => {
@@ -137,8 +178,8 @@ test('Ändern, Abgeholt, Rückgängig, Storno, Storno aufheben', async ({ post, 
 });
 
 test('Sondertermine, abweichender Markttag, Reservefahrzeug', async ({ db, post, bestellen }) => {
-  await db.abfrage("insert into public.sondertermine (markt, faellt_aus_am, findet_statt_am) values ('Uetze', '2027-03-04', '2027-03-05')");
-  await db.abfrage("insert into public.sondertermine (markt, findet_statt_am, fahrzeug) values ('Hildesheim', '2027-03-09', 'Anhänger')");
+  await db.abfrage("insert into test.sondertermine (markt, faellt_aus_am, findet_statt_am) values ('Uetze', '2027-03-04', '2027-03-05')");
+  await db.abfrage("insert into test.sondertermine (markt, findet_statt_am, fahrzeug) values ('Hildesheim', '2027-03-09', 'Anhänger')");
   let k = (await post({ aktion: 'laden' })).konfig;
   const uetze = k.maerkte.find((m: { name: string }) => m.name === 'Uetze');
   gleich([uetze.ausfall, uetze.zusatz], [['2027-03-04'], ['2027-03-05']], 'Ausfall und Ersatztag');
@@ -152,7 +193,7 @@ test('Sondertermine, abweichender Markttag, Reservefahrzeug', async ({ db, post,
   ok(r.ok && r.sondertermin === true && k.maerkte.find((m: { name: string }) => m.name === 'Uetze').fahrzeugAm['2027-03-10'] === 'Borco Alt', 'bestätigt: Sondertermin mit Fahrzeug, Konfig kommt mit');
   const r2 = await bestellen('B-AAAAAAA4', { ...o, abweichend: false });
   ok(r2.ok && !r2.sondertermin, 'danach normaler Termin');
-  ok((await db.abfrage("select 1 from public.sondertermine where findet_statt_am = '2027-03-10'")).length === 1, 'nur eine Zeile');
+  ok((await db.abfrage("select 1 from test.sondertermine where findet_statt_am = '2027-03-10'")).length === 1, 'nur eine Zeile');
 });
 
 test('Sonderabholung', async ({ db, post, bestellen, protokoll }) => {
@@ -164,15 +205,15 @@ test('Sonderabholung', async ({ db, post, bestellen, protokoll }) => {
   ok(r.ok && r.bestellung.sonder === false, 'zurück zum Markt');
   await post({ aktion: 'aendern', id: 'B-HALLE001', mitarbeiter: 'Test-Ben', kunde: 'E', bestellung: 'x', ...o });
   ok(!JSON.stringify(await protokoll()).includes('Halle'), 'freier Ort nicht im Protokoll');
-  await db.abfrage("update public.bestellungen set dauer = true, datum = '2027-03-01'");
-  ok((await db.abfrage("select public.dauer_nachziehen('2027-03-03') as n"))[0].n === 0, 'Nachtlauf kopiert sie nie');
+  await db.abfrage("update test.bestellungen set dauer = true, datum = '2027-03-01'");
+  ok((await db.abfrage("select test.dauer_nachziehen('2027-03-03') as n"))[0].n === 0, 'Nachtlauf kopiert sie nie');
 });
 
 test('Paketnummern', async ({ db, post, bestellen, protokoll }) => {
   await bestellen('B-AAAAAAAA'); await bestellen('B-AAAAAAAB', { kunde: 'Erfunden Zwei' });
   const p = (id: string, paket: unknown, o = {}) => post({ aktion: 'paket', id, paket, mitarbeiter: 'Test-Ben', ...o });
   ok(/ausgeschaltet/.test((await p('B-AAAAAAAA', 12)).fehler), 'Schalter aus');
-  await db.abfrage('update public.einstellungen set paketnummern = true, paketnummern_nur_mit_pin = false');
+  await db.abfrage('update test.einstellungen set paketnummern = true, paketnummern_nur_mit_pin = false');
   const k = (await post({ aktion: 'laden' })).konfig;
   ok(k.paketnummern && !k.paketPin, 'Schalter in der Konfiguration');
   let r = await p('B-AAAAAAAA', 12);
@@ -192,7 +233,7 @@ test('Paketnummern', async ({ db, post, bestellen, protokoll }) => {
 test('Admin-PIN: gehasht, 5 Fehlversuche → Pause, je Tablet, auch über „dauer"', async ({ db, post, bestellen }) => {
   const pin = (p: unknown, o = {}) => post({ aktion: 'pin', pin: p, ...o });
   ok((await pin('4711')).richtig === true && (await pin(4711)).richtig === true, 'richtig (Text und Zahl)');
-  const [e] = await db.abfrage('select admin_pin_hash as h from public.einstellungen');
+  const [e] = await db.abfrage('select admin_pin_hash as h from test.einstellungen');
   ok(/^\$2a\$10\$/.test(e.h) && !e.h.includes('4711'), 'nur Hash gespeichert');
   await bestellen('B-AAAAAAAA');
   for (const p of ['1', undefined]) { const r = await pin(p); ok(r.ok && r.richtig === false && !r.hinweis, 'falsch: ' + p); }
@@ -206,21 +247,21 @@ test('Admin-PIN: gehasht, 5 Fehlversuche → Pause, je Tablet, auch über „dau
   ok((await pin('4711')).richtig === false && /15 Minuten/.test((await post({ aktion: 'dauer', id: 'B-AAAAAAAA', an: true, pin: '4711' })).fehler), 'auch richtige PIN wartet');
   ok((await pin('4711', { schluessel: KEY2 })).richtig, 'anderes Tablet nicht betroffen');
   ok((await post({ aktion: 'laden' })).ok, 'Bestellungen gehen weiter');
-  await db.abfrage("update public.tablets set pin_gesperrt_bis = now() - interval '1 second'");
+  await db.abfrage("update test.tablets set pin_gesperrt_bis = now() - interval '1 second'");
   ok((await pin('4711')).richtig, 'nach der Pause wieder');
-  await db.abfrage('update public.einstellungen set admin_pin_hash = null');
+  await db.abfrage('update test.einstellungen set admin_pin_hash = null');
   ok(/keine Admin-PIN/.test((await pin('')).hinweis), 'PIN fehlt');
-  for (const p of ['123', 'abcd', '12345']) { let f = false; try { await db.abfrage('select public.admin_pin_setzen($1)', [p]); } catch { f = true; } ok(f, 'keine 4 Ziffern: ' + p); }
+  for (const p of ['123', 'abcd', '12345']) { let f = false; try { await db.abfrage('select test.admin_pin_setzen($1)', [p]); } catch { f = true; } ok(f, 'keine 4 Ziffern: ' + p); }
 });
 
 test('Dauerbestellung und Nachtlauf', async ({ db, post, bestellen, protokoll, anzahl }) => {
   await bestellen('B-DAUER001'); // Sa 06.03.
-  const nacht = async (heute: string) => (await db.abfrage('select public.dauer_nachziehen($1::date) as n', [heute]))[0].n;
-  const alle = () => db.abfrage('select *, datum::text as tag from public.bestellungen order by nr');
+  const nacht = async (heute: string) => (await db.abfrage('select test.dauer_nachziehen($1::date) as n', [heute]))[0].n;
+  const alle = () => db.abfrage('select *, datum::text as tag from test.bestellungen order by nr');
   let r = await post({ aktion: 'dauer', id: 'B-DAUER001', an: true, pin: '4711' });
   ok(r.ok && r.bestellung.dauer === true && !r.weitere, 'eingerichtet');
   ok(await nacht('2027-03-05') === 0, 'vor dem Abholtag nichts');
-  await db.abfrage("insert into public.sondertermine (markt, faellt_aus_am) values ('Stadtmarkt Celle', '2027-03-13')");
+  await db.abfrage("insert into test.sondertermine (markt, faellt_aus_am) values ('Stadtmarkt Celle', '2027-03-13')");
   ok(await nacht('2027-03-06') === 1, 'am Abholtag eine Kopie');
   let [alt, kopie] = await alle();
   ok(kopie.tag === '2027-03-20' && alt.folge === kopie.id && /^B-[A-Z0-9]{8}$/.test(kopie.id), 'Ausfall übersprungen, verkettet: ' + kopie.tag);
@@ -244,21 +285,21 @@ test('Protokoll ohne Kundendaten, Tablet und Gerät stehen drin', async ({ post,
 
 test('Tablet-Link: Schlüssel nur als Hash, neuer Link macht den alten ungültig', async ({ db, post }) => {
   let f = false;
-  try { await db.abfrage("select public.tablet_link('Neu')"); } catch { f = true; }
+  try { await db.abfrage("select test.tablet_link('Neu')"); } catch { f = true; }
   ok(f, 'ohne function_adresse: Fehler');
-  await db.abfrage("update public.einstellungen set function_adresse = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/bestellungen'");
-  const link = async () => (await db.abfrage("select public.tablet_link('Neu') as l"))[0].l as string;
+  await db.abfrage("update test.einstellungen set function_adresse = 'https://abcdefghijklmnopqrst.supabase.co/functions/v1/bestellungen-test'");
+  const link = async () => (await db.abfrage("select test.tablet_link('Neu') as l"))[0].l as string;
   const l1 = await link();
   const p = new URLSearchParams(l1.split('#')[1]);
-  ok(l1.startsWith('https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellungen/#api=') && p.get('api')!.endsWith('/functions/v1/bestellungen') && p.get('k')!.length === 48, 'Aufbau');
+  ok(l1.startsWith('https://creephunter1303.github.io/Seefisch-Feinkost-TESTbestellungen/#api=') && p.get('api')!.endsWith('/functions/v1/bestellungen-test') && p.get('k')!.length === 48, 'Aufbau');
   ok((await post({ aktion: 'laden', schluessel: p.get('k') })).tablet.name === 'Neu', 'Link funktioniert');
-  ok(!JSON.stringify(await db.abfrage('select * from public.tablets')).includes(p.get('k')!), 'Schlüssel nicht im Klartext');
+  ok(!JSON.stringify(await db.abfrage('select * from test.tablets')).includes(p.get('k')!), 'Schlüssel nicht im Klartext');
   await link();
   ok((await post({ aktion: 'laden', schluessel: p.get('k') })).code === 'schluessel', 'alter Schlüssel ungültig');
 });
 
 test('Leere Konfiguration: verständliche Meldung', async ({ db, post }) => {
-  await db.abfrage('update public.mitarbeiter set aktiv = false');
+  await db.abfrage('update test.mitarbeiter set aktiv = false');
   ok(/Konfiguration unvollständig/.test((await post({ aktion: 'laden' })).fehler), 'Meldung');
 });
 

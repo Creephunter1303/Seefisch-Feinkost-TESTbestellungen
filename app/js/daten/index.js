@@ -22,7 +22,7 @@
 
 import { DemoDaten } from './demo.js';
 import { AppsScriptDaten } from './appsscript.js';
-import { SupabaseDaten, SUPABASE_ADRESSE } from './supabase.js';
+import { SupabaseDaten, SUPABASE_ADRESSE, SUPABASE_ADRESSE_ALT } from './supabase.js';
 import { TEST } from '../umgebung.js';
 import { lesen, schreiben, loeschen } from '../speicher.js';
 
@@ -31,6 +31,8 @@ const VERBINDUNG = 'verbindung';
 /** Echte Anbindung, sobald das Tablet über einen Einrichtungs-Link eingerichtet ist – sonst Prototyp. */
 export function datenquelleErstellen() {
   const v = lesen(VERBINDUNG);
+  // Umzug der Test-Schnittstelle: Schlüssel und Wartendes bleiben, nur die Adresse ändert sich.
+  if (TEST && v && SUPABASE_ADRESSE_ALT.test(v.api)) { v.api += '-test'; schreiben(VERBINDUNG, v); }
   if (v && v.api && v.schluessel) return SUPABASE_ADRESSE.test(v.api) ? new SupabaseDaten(v) : new AppsScriptDaten(v);
   return new DemoDaten();
 }

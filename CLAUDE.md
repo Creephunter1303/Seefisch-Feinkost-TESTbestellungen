@@ -22,11 +22,13 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Hand-Änderung); Antwort ohne erneutes Lesen der Zeile; Suche per TextFinder. Jede Antwort enthält
   `zeit` (Schritte in ms) → App speichert Messwerte (`messung.js`), Einstellungen → „Geschwindigkeit" (eingeklappt, „Messwerte anzeigen").
   Archiv (Blatt „Archiv", Einstellung „Archivieren nach Tagen", Standard „Nein", mind. 14) nachts.
-- **Supabase (ab 0.10.0, nur Testversion):** `supabase/` = zweites Backend mit derselben Schnittstelle wie `Code.gs`. `functions/bestellungen/`
-  (`regeln.ts` Prüfregeln, `aktionen.ts` Aktionen, `http.ts`, `index.ts`), `migrations/`, `seed.sql` (nur Erfundenes). App: `daten/supabase.js`;
+- **Supabase (ab 0.10.0, nur Testversion):** `supabase/` = zweites Backend mit derselben Schnittstelle wie `Code.gs`. `functions/_shared/`
+  (`regeln.ts` Prüfregeln, `aktionen.ts` Aktionen, `http.ts`, `start.ts`), `migrations/`, `seed.sql` (nur Erfundenes). App: `daten/supabase.js`;
   `linkPruefen()` nimmt Supabase-Links nur bei `TEST` an. Regeln in `Code.gs` geändert → auch in `regeln.ts`/`aktionen.ts` (Dauerbestellung: SQL
   `dauer_nachziehen`). Protokoll dort ohne Kundennamen und freie Orte. Schlüssel/PIN nur als Hash. Ohne Kalender, Mails, Archiv.
   Unerwarteter Fehler = HTTP 503 → App wiederholt. Test: `deno test -A werkzeuge/supabase_test/`. Anleitung + Befehle: `docs/supabase-einrichten.md`.
+  Zwei Bereiche (Schemas, ab 0.10.3): `test` = Function `bestellungen-test`, `live` = Function `bestellungen` (vorbereitet, leer, ohne Tablets/PIN). SQL in
+  `aktionen.ts` schreibt `bereich.tabelle`; je Bereich ein eigener Datenbank-Zugang. Tabellen/Funktionen immer in beiden Bereichen ändern.
   Nur Projekt `bestellungen-test`, nie Temperaturen/`waagen-export`; nur erfundene Kunden.
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an

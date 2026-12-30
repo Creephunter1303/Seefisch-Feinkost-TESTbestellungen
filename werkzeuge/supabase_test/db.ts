@@ -1,17 +1,26 @@
 // Echte Postgres-Datenbank im Speicher (PGlite) mit den Migrationen aus supabase/migrations – kein Docker, kein Internet-Projekt.
 import { PGlite } from 'npm:@electric-sql/pglite@0.6.4';
 import { pgcrypto } from 'npm:@electric-sql/pglite@0.6.4/contrib/pgcrypto';
-import type { Db } from '../../supabase/functions/bestellungen/aktionen.ts';
+import { type Bereich, type Db, imBereich } from '../../supabase/functions/_shared/aktionen.ts';
 
 const ORDNER = new URL('../../supabase/', import.meta.url);
 const lesen = (name: string) => Deno.readTextFile(new URL(name, ORDNER));
 
 // deno-lint-ignore no-explicit-any
-export function alsDb(p: any): Db {
+export function alsDb(p: any, bereich: Bereich = 'test'): Db {
   return {
-    abfrage: async (text, werte = []) => (await p.query(text, werte)).rows,
-    transaktion: (tun) => p.transaction((tx: unknown) => tun(alsDb(tx))),
+    abfrage: async (text, werte = []) => (await p.query(imBereich(text, bereich), werte)).rows,
+    transaktion: (tun) => p.transaction((tx: unknown) => tun(alsDb(tx, bereich))),
   };
+}
+
+/** Wie die echte Function: mit dem eingeschränkten Datenbank-Zugang des Bereichs. */
+export function alsZugang(pg: PGlite, bereich: Bereich): Db {
+  const mit = <T>(tun: (tx: Db) => Promise<T>) => pg.transaction(async (tx) => {
+    await tx.exec('set local role bestellungen_' + bereich);
+    return await tun(alsDb(tx, bereich));
+  }) as Promise<T>;
+  return { abfrage: (text, werte) => mit((tx) => tx.abfrage(text, werte)), transaktion: mit };
 }
 
 // Einmal aufbauen, danach je Test eine frische Kopie laden (spart je Test fast eine Sekunde).
