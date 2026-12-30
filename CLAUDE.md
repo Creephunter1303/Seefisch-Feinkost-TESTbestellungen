@@ -27,8 +27,8 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   `linkPruefen()` nimmt Supabase-Links nur bei `TEST` an. Regeln in `Code.gs` geändert → auch in `regeln.ts`/`aktionen.ts` (Dauerbestellung: SQL
   `dauer_nachziehen`). Protokoll dort ohne Kundennamen und freie Orte. Schlüssel/PIN nur als Hash. Ohne Kalender, Mails, Archiv.
   Unerwarteter Fehler = HTTP 503 → App wiederholt. Test: `deno test -A werkzeuge/supabase_test/`. Anleitung + Befehle: `docs/supabase-einrichten.md`.
-  Zwei Bereiche (Schemas, ab 0.10.3): `test` = Function `bestellungen-test`, `live` = Function `bestellungen` (vorbereitet, leer, ohne Tablets/PIN). SQL in
-  `aktionen.ts` schreibt `bereich.tabelle`; je Bereich ein eigener Datenbank-Zugang. Tabellen/Funktionen immer in beiden Bereichen ändern.
+  Zwei Bereiche (Schemas, ab 0.10.3): `test` = Function `bestellungen-test`, `live` = Function `bestellungen` (vorbereitet, leer, ohne Tablets/PIN). Tabellen in `test`
+  heißen `TEST_…` (Wunsch von Max, damit man sie nie verwechselt). SQL in `aktionen.ts` schreibt `bereich.tabelle`; je Bereich ein eigener Datenbank-Zugang. Tabellen/Funktionen immer in beiden Bereichen ändern.
   Nur Projekt `bestellungen-test`, nie Temperaturen/`waagen-export`; nur erfundene Kunden.
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an

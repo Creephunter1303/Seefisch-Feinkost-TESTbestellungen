@@ -5,11 +5,12 @@ do $$
 declare t text; f record;
 begin
   foreach t in array array['fahrzeuge','maerkte','mitarbeiter','sondertermine','einstellungen','tablets','bestellungen','protokoll'] loop
+    execute format('alter table test.%I rename to %I', 'TEST_' || t, t);
     execute format('alter table test.%I set schema public', t);
   end loop;
   for f in select oid from pg_proc where pronamespace = 'test'::regnamespace loop
     execute format('alter function %s set schema public', f.oid::regprocedure);
-    execute replace(pg_get_functiondef(f.oid), 'test.', 'public.');
+    execute replace(regexp_replace(pg_get_functiondef(f.oid), 'test\."TEST_(\w+)"', 'public.\1', 'g'), 'test.', 'public.');
   end loop;
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     perform cron.unschedule(jobname) from cron.job where jobname in ('dauerbestellungen-test', 'dauerbestellungen-live');

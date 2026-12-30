@@ -8,7 +8,7 @@ import { sha256 } from '../supabase/functions/_shared/regeln.ts';
 import { alsZugang, datenbank } from './supabase_test/db.ts';
 
 const { pg, db } = await datenbank();
-await db.abfrage("insert into test.tablets (name, schluessel_hash) values ('Seico', $1)", [await sha256('TESTSCHLUESSEL-NUR-LOKAL')]);
-await db.abfrage("select test.admin_pin_setzen('4711')");
-await db.abfrage('update test.einstellungen set paketnummern = true');
+await db.abfrage("insert into bereich.tablets (name, schluessel_hash) values ('Seico', $1)", [await sha256('TESTSCHLUESSEL-NUR-LOKAL')]);
+await db.abfrage("select bereich.admin_pin_setzen('4711')");
+await db.abfrage('update bereich.einstellungen set paketnummern = true');
 Deno.serve({ hostname: '127.0.0.1', port: 8767 }, (req) => antworten(alsZugang(pg, 'test'), req));

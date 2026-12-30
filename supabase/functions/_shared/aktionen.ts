@@ -13,9 +13,11 @@ export interface Db {
   /** Alles oder nichts. Innerhalb nur das übergebene `tx` benutzen. */
   transaktion<T>(tun: (tx: Db) => Promise<T>): Promise<T>;
 }
-/** In den Abfragen steht „bereich.tabelle" – hier wird daraus test.tabelle oder live.tabelle. */
+/** In den Abfragen steht „bereich.tabelle" – hier wird daraus live.tabelle oder test."TEST_tabelle". Funktionen (direkt mit Klammer) ohne Vorsatz. */
 export type Bereich = 'test' | 'live';
-export const imBereich = (sql: string, bereich: Bereich) => sql.replace(/\bbereich\./g, bereich + '.');
+const VORSATZ: Record<Bereich, string> = { test: 'TEST_', live: '' };
+export const imBereich = (sql: string, bereich: Bereich) =>
+  sql.replace(/\bbereich\.(\w+)(\(?)/g, (_, name, klammer) => klammer ? `${bereich}.${name}(` : `${bereich}."${VORSATZ[bereich]}${name}"`);
 export type Anfrage = Record<string, unknown>;
 export type Antwort = Record<string, unknown> & { ok: boolean };
 interface Tablet { id: number; name: string }

@@ -1,15 +1,17 @@
 # Bestell-App mit Supabase statt Google-Tabelle
 
-Im selben Supabase-Projekt gibt es zwei getrennte Bereiche mit gleich benannten Tabellen:
+Im selben Supabase-Projekt gibt es zwei getrennte Bereiche mit den gleichen Tabellen:
 
 | | `test` | `live` |
 |---|---|---|
 | Wofür | Testversion (violetter Rahmen) | echte App, **vorbereitet, noch nicht in Benutzung** |
+| Tabellen heißen | **`TEST_`**`bestellungen`, **`TEST_`**`tablets` … | `bestellungen`, `tablets` … |
 | Inhalt | erfundene Bestellungen | nur Fahrzeuge und Märkte, sonst leer |
 | Schnittstelle | `bestellungen-test` | `bestellungen` |
 
 **Bereich wechseln:** Table Editor → links über der Tabellenliste das Auswahlfeld **schema** → `test` oder `live`.
-Vor jeder Änderung kurz hinschauen, was dort steht. `public` ist leer und wird nicht gebraucht.
+Steht `TEST_` vor dem Namen, bist du im Testbereich, sonst im echten. Unten in der Anleitung stehen die Namen ohne `TEST_`.
+Eigene Abfragen im SQL Editor brauchen bei `TEST_` Anführungszeichen: `select * from test."TEST_bestellungen";` `public` ist leer und wird nicht gebraucht.
 
 Die echte App auf den Tablets läuft weiter mit der Google-Tabelle und nimmt Supabase-Links gar nicht an.
 Bitte nur **erfundene Kunden** eintragen, bis Backups und das automatische Löschen von Namen und Nummern fertig sind.
@@ -89,6 +91,7 @@ Bestellungen aus Supabase wandern nicht in die Google-Tabelle.
 - Jede Function hat einen eigenen Datenbank-Zugang (`bestellungen_test`, `bestellungen_live`), der nur seinen Bereich darf. Passwörter liegen als
   Function-Secret `DB_PASSWORT_TEST` / `DB_PASSWORT_LIVE`. Neu setzen: `alter role … password` und `supabase secrets set` mit demselben Wert.
 - Änderungen an Tabellen oder Funktionen immer in einer Migration für beide Bereiche; der Test vergleicht den Aufbau.
+  Im Code steht `bereich.tabelle`, den Vorsatz `TEST_` setzt `imBereich()`.
 - `live.einstellungen.function_adresse` ist absichtlich leer: Solange gibt es keine Links für die echte App.
 - Zurück zum Stand vor der Trennung: `werkzeuge/supabase_zurueck.sql` (Schritte stehen oben in der Datei).
 - Schon hochgeladene Migrationen nie ändern, immer eine neue Datei anlegen.
