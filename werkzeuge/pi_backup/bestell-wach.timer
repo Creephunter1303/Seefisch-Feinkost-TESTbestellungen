@@ -1,0 +1,11 @@
+[Unit]
+Description=Bestell-App: Supabase wachhalten (Zeitplan)
+
+[Timer]
+# Minute 32 liegt zwischen den 5-Minuten-Runden der Temperaturerfassung (:30 und :35).
+OnCalendar=*-*-* 07,13,19:32:00
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

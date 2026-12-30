@@ -1,0 +1,28 @@
+[Unit]
+Description=Bestell-App: Supabase wachhalten
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=bestell-backup
+Group=bestell-backup
+UMask=0077
+EnvironmentFile=/etc/bestell-backup/konfig
+Environment=BACKUP_ORDNER=/var/lib/bestell-backup
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/bestell-backup/venv/bin/python /opt/bestell-backup/backup.py wach
+# Rücksicht auf die Temperaturerfassung: nachrangig, wenig Speicher, festes Zeitlimit, kein Zugriff auf Bluetooth und Heimordner.
+Nice=19
+CPUWeight=10
+IOSchedulingClass=idle
+MemoryMax=200M
+TimeoutStartSec=120
+StateDirectory=bestell-backup
+StateDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

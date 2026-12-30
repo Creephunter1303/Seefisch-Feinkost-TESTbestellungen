@@ -29,6 +29,10 @@ Tablet-App (PWA) für Kundenbestellungen der Verkaufswagen. Löst v3 ab
   Unerwarteter Fehler = HTTP 503 → App wiederholt. Test: `deno test -A werkzeuge/supabase_test/`. Anleitung + Befehle: `docs/supabase-einrichten.md`.
   Zwei Bereiche (Schemas, ab 0.10.3): `test` = Function `bestellungen-test`, `live` = Function `bestellungen` (vorbereitet, leer, ohne Tablets/PIN). Tabellen in `test`
   heißen `TEST_…` (Wunsch von Max, damit man sie nie verwechselt). SQL in `aktionen.ts` schreibt `bereich.tabelle`; je Bereich ein eigener Datenbank-Zugang. Tabellen/Funktionen immer in beiden Bereichen ändern.
+  Bestell-Mail (vorbereitet, nicht eingeschaltet): `backend/bestell-mail/` = eigenes Google-Skript, holt über Aktion `mail` (eigener Schlüssel,
+  SQL `mail_bestellungen`) offene Bestellungen OHNE Kunde/Kontakt/Mitarbeiter. `docs/bestell-mail-einrichten.md`. Regeln wie in `Code.gs` halten.
+  Pi-Backup (noch nicht installiert): `werkzeuge/pi_backup/`, Zugang `bestellungen_backup` (nur lesen), neue Tabellen auch in `backup.py` eintragen.
+  `docs/pi-backup-einrichten.md`. Nie mit ruuvi-haccp vermischen.
   Nur Projekt `bestellungen-test`, nie Temperaturen/`waagen-export`; nur erfundene Kunden.
 - Bestell-Mails: Blatt „Bestell-Mails" (Versand-Tag, Uhrzeit, Abholtage von/bis, Empfänger, Aktiv),
   Zeitauslöser `bestellMailsPruefen` alle 10 min, nur offene Bestellungen, alle Fahrzeuge; Menü-Test nur an

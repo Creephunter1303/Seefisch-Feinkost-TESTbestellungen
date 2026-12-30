@@ -1,0 +1,11 @@
+[Unit]
+Description=Nächtliches Backup der Bestell-App (Zeitplan)
+
+[Timer]
+# Minute 32 liegt zwischen den 5-Minuten-Runden der Temperaturerfassung (:30 und :35).
+OnCalendar=*-*-* 04:32:00
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

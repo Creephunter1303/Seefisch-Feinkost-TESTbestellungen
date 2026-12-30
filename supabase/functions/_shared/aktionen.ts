@@ -40,7 +40,7 @@ export async function bearbeiten(db: Db, a: Anfrage, heute = heuteInDeutschland(
     schritte[schritt] = (schritte[schritt] ?? 0) + Math.round(jetzt - letzte);
     letzte = jetzt;
   };
-  const antwort = await ausfuehren();
+  const antwort = a.aktion === 'mail' ? await mailListe(db, a) : await ausfuehren();
   return { ...antwort, zeit: { server: Math.round(performance.now() - start), schritte } };
 
   async function ausfuehren(): Promise<Antwort> {
@@ -61,6 +61,16 @@ export async function bearbeiten(db: Db, a: Anfrage, heute = heuteInDeutschland(
       throw e;
     }
   }
+}
+
+/** Für das Google-Mail-Skript: eigener Schlüssel statt Tablet. Was darin steht, bestimmt allein die Datenbank – ohne Personendaten. */
+async function mailListe(db: Db, a: Anfrage): Promise<Antwort> {
+  const [von, bis] = [text(a.von), text(a.bis)];
+  const tag = (d: string) => /^20\d\d-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d;
+  if (!tag(von) || !tag(bis) || bis < von || Date.parse(bis) - Date.parse(von) > 14 * 864e5) return { ok: false, fehler: 'Ungültiger Zeitraum.' };
+  const [z] = await db.abfrage('select bereich.mail_bestellungen($1::text, $2::date, $3::date) as liste', [text(a.schluessel, 200), von, bis]);
+  if (!z?.liste) return { ok: false, code: 'schluessel', fehler: 'Der Mail-Schlüssel gilt nicht (mehr). Bitte einen neuen Mail-Link eintragen.' };
+  return { ok: true, bestellungen: z.liste };
 }
 
 async function tabletPruefen(db: Db, schluessel: unknown): Promise<Tablet | null> {
