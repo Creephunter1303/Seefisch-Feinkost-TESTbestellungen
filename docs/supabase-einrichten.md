@@ -22,8 +22,9 @@ In der Datenbank liegt sie nur verschlüsselt (Hash). Nach 5 falschen PINs macht
 ## 3. Tablet verbinden
 
 1. SQL Editor → `select tablet_link('Seico');` → **Run**. Der Name ist frei wählbar.
-2. Den ganzen Link aus dem Ergebnis kopieren und auf dem Gerät öffnen, oder in der Testversion unter
-   **Einstellungen → Einrichtungs-Link einfügen**.
+2. Auf dem Gerät zuerst die Testversion öffnen und oben die Versionsnummer prüfen (mindestens 0.10). Dann den ganzen Link
+   kopieren und im selben Browser öffnen. Ist die Testversion als App auf dem Home-Bildschirm: dort
+   **Einstellungen → Tablet abmelden** (Admin-PIN der bisherigen Verbindung), dann erscheint das Feld **Einrichtungs-Link einfügen**.
 3. Unten erscheint „✓ Verbunden mit Supabase".
 
 Der Link erscheint **nur dieses eine Mal**. Er ist wie ein Schlüssel: nicht weiterschicken. Verloren? Einfach noch einmal ausführen,
@@ -58,6 +59,7 @@ Bestellungen aus Supabase wandern nicht in die Google-Tabelle.
 
 | Problem | Lösung |
 |---|---|
+| Es kommen weiter die Bestellungen aus Google | Der Link wurde nicht übernommen (Einstellungen → „Dieses Tablet" nennt die Verbindung). Link noch einmal öffnen |
 | „Dieses Tablet ist gesperrt" | `tablets` → `aktiv` prüfen, sonst neuen Link erzeugen (Punkt 3) |
 | „Keine Verbindung", obwohl Internet da ist | Gratis-Projekte pausieren nach etwa 1 Woche ohne Nutzung: Supabase → Projekt → **Restore** |
 | Speichern von `tage` geht nicht | Nur `So Mo Di Mi Do Fr Sa`, mit Komma getrennt |

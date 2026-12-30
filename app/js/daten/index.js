@@ -76,15 +76,15 @@ function verbindungSpeichern({ api, schluessel }) {
 /**
  * Einrichtungs-Link aus der Adresszeile auswerten. Der Teil hinter „#" wird nie an GitHub
  * übertragen. Danach verschwindet er aus der Adresszeile, damit der Schlüssel nicht in
- * Lesezeichen oder Verlauf landet.
+ * Lesezeichen oder Verlauf landet. → null (kein Link oder übernommen), sonst Fehlertext für die Anzeige.
  */
 export function einrichtungAusLink() {
-  if (!location.hash.includes('api=')) return false;
+  if (!location.hash.includes('api=')) return null;
   const v = linkPruefen(location.hash);
   history.replaceState(null, '', location.pathname + location.search);
-  if (v.fehler) return false;
+  if (v.fehler) return v.fehler;
   verbindungSpeichern(v);
-  return true;
+  return null;
 }
 
 /**

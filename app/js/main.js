@@ -25,7 +25,9 @@ const SCHARF_MS = 4000;                 // so lange wartet „Nochmal tippen = a
 const ZEITLIMIT_MS = 25000;             // danach gilt eine Anfrage als gescheitert
 
 // Einrichtungs-Link (…/#api=…&k=…) zuerst auswerten – er legt fest, ob echte Daten oder Prototyp.
-einrichtungAusLink();
+const linkFehler = einrichtungAusLink();
+// Link in einem schon offenen Tab geöffnet: Der Browser lädt dann nicht neu, also selbst neu starten.
+window.addEventListener('hashchange', () => { if (location.hash.includes('api=')) location.reload(); });
 const neuEingerichtet = neuVerbunden();   // auch nach eingefügtem Link (Seite wurde neu geladen)
 const dq = datenquelleErstellen();
 if (dq.istDemo) heuteSimulieren(demoEinstellungen().tag);
@@ -589,6 +591,7 @@ async function start() {
   if (neuEingerichtet) {
     toast('✓ Verbunden mit ' + (app.istSupabase ? 'Supabase' : 'der Google-Tabelle') + (zustand.tablet ? ' · Tablet „' + zustand.tablet.name + '"' : '') + '.', { dauer: 7000 });
   }
+  if (linkFehler) toast('⚠ Link nicht übernommen, die bisherige Verbindung bleibt: ' + linkFehler, { dauer: 15000 });
   if (!letzter || !letzter.konfig) { bildschirmBeimStart(); render(); }
 
   app.warteschlange.planen();
